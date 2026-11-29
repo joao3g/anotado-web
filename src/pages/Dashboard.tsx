@@ -16,7 +16,7 @@ import { BasicTable } from '../components/Table';
 import { useDate } from '../hooks/useDate';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { expensesByMonthQuery, expensesSummarizedByMonthQuery } from '../queries/expenses';
-import { incomesByMonthQuery } from '../queries/incomes';
+import { carryoverByMonthQuery, incomesByMonthQuery } from '../queries/incomes';
 
 function getExpenseTableData(expenses: Expense[] | undefined) {
     return expenses
@@ -245,7 +245,10 @@ export default function Main() {
         ]
     });
 
+    const carryoverQuery = useQuery(carryoverByMonthQuery(currentDate));
+
     const isLoading =
+        carryoverQuery.isPending ||
         expensesSummarizedQuery.isPending ||
         expensesQueries.some(query => query.isPending) ||
         incomesQueries.some(query => query.isPending);
@@ -266,11 +269,15 @@ export default function Main() {
             if (expenses) return expenses.reduce((acc, expense) => acc + amountToCents(expense.amount), 0);
             return 0;
         }),
-        expensesSummarized: expensesSummarizedQuery.data
+        expensesSummarized: expensesSummarizedQuery.data,
+        // What was left in the previous months (never negative). 0 while unavailable: the card then says so.
+        carryoverCents: carryoverQuery.data ? amountToCents(carryoverQuery.data.carryover) : 0,
+        previousCarryoverCents: carryoverQuery.data ? amountToCents(carryoverQuery.data.previousCarryover) : 0
     }
 
     const incomeTotalCents = data.incomesTotalCents[2];
     const expenseTotalCents = data.expensesTotalCents[2];
+    const previousMonthName = getMonthOffset(currentDate, -1).toLocaleDateString("pt-BR", { month: "long" });
 
     const tableData = getExpenseTableData(data.expenses);
     const expensesByCategoryPieData = getExpensesByCategoryPieData(data.expensesSummarized);
@@ -427,14 +434,19 @@ export default function Main() {
                                             </div>
 
                                             {renderBadge(
-                                                data.incomesTotalCents[1] - data.expensesTotalCents[1],
-                                                data.incomesTotalCents[2] - data.expensesTotalCents[2]
+                                                data.incomesTotalCents[1] + data.previousCarryoverCents - data.expensesTotalCents[1],
+                                                data.incomesTotalCents[2] + data.carryoverCents - data.expensesTotalCents[2]
                                             )}
                                         </div>
 
                                         <div className="flex flex-col justify-between items-start mt-6">
                                             <span className="text-xs font-[300]">Balanço mensal</span>
-                                            <span className="text-3xl font-[600]">{getBalance(incomeTotalCents, expenseTotalCents)}</span>
+                                            <span className="text-3xl font-[600]">{getBalance(incomeTotalCents + data.carryoverCents, expenseTotalCents)}</span>
+                                            {carryoverQuery.isError ?
+                                                <span className="text-xs text-neutral-600 mt-1">Não foi possível calcular o saldo anterior.</span>
+                                                : data.carryoverCents > 0 &&
+                                                <span className="text-xs text-neutral-600 mt-1">{`Inclui ${formatMoney(String(data.carryoverCents))} que sobrou de ${previousMonthName}`}</span>
+                                            }
                                         </div>
                                     </CardSkeleton>
                                 </div>

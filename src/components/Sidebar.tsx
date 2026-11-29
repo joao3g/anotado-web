@@ -69,6 +69,7 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
     function handleNewExpense() {
         setExpenseModalOpen(false);
         queryClient.refetchQueries({ queryKey: [expensesByMonthQuery(currentDate).queryKey[0]] });
+        queryClient.invalidateQueries({ queryKey: ['carryover'] }); // A new expense can change what was left in earlier months
     }
 
     return (

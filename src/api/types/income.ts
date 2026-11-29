@@ -31,3 +31,9 @@ export type IncomeUpdate = {
 export type IncomeTotal = {
     _sum: { amount: string },
 }
+
+// Carryover ("saldo anterior"): what was left in the previous months, never negative. Worked out by the API from the real data.
+export type IncomeCarryover = {
+    carryover: string // Into the month asked for, e.g. "800.00"
+    previousCarryover: string // Into the month before it (for the balance badge)
+}
