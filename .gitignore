@@ -158,3 +158,6 @@ dist-ssr
 
 # Source logo files and Telegram images (the app uses public/icons/)
 /assets/
+
+# Local design notes (not committed)
+/DESIGN.md
