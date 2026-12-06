@@ -20,9 +20,15 @@ export function AddOrEditCategoryModal(props: AddOrEditCategoryModalProps) {
     const [description, setDescription] = useState(props.data?.description || "");
     const [color, setColor] = useState(props.data?.color || "");
 
+    // True while the request runs: the button is disabled, so a double tap can't create the category twice.
+    const [saving, setSaving] = useState(false);
+
     const { addToast } = useToast();
 
     async function insertOrUpdateCategory(e: React.MouseEvent) {
+        if (saving) return;
+        setSaving(true);
+
         try {
             const data = {
                 title,
@@ -40,9 +46,11 @@ export function AddOrEditCategoryModal(props: AddOrEditCategoryModalProps) {
             }
 
             props.onSuccess(e);
-        } catch (e) {
+        } catch {
             if (props.data) addToast("Erro ao editar categoria!", "error");
             else addToast("Erro ao inserir categoria!", "error");
+        } finally {
+            setSaving(false);
         }
     }
 
@@ -111,7 +119,8 @@ export function AddOrEditCategoryModal(props: AddOrEditCategoryModalProps) {
                         <Button
                             variant="primary"
                             onClick={(e) => insertOrUpdateCategory(e)}
-                        >{props.data ? "Editar categoria" : "Cadastrar categoria"}</Button>
+                            disabled={saving}
+                        >{saving ? "Salvando..." : props.data ? "Editar categoria" : "Cadastrar categoria"}</Button>
                     </div>
                     {/* <Button>Cadastrar</Button> */}
                 </div>

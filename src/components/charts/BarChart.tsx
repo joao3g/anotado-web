@@ -5,6 +5,7 @@ import { Circle } from 'lucide-react';
 type ExpensesVsIncomesBarChartProps = {
     data: {
         name: string
+        // Integer cents: no float math on money.
         expense: number
         income: number
     }[],
@@ -25,16 +26,6 @@ export function ExpensesVsIncomesBarChart(props: ExpensesVsIncomesBarChartProps)
         expense: "Despesa",
         income: "Entrada"
     }
-
-    const dataMax = props.data.reduce((acc, data) => {
-        let toReturn = acc;
-        if (data.expense > acc) toReturn = data.expense;
-        if (data.income > acc) toReturn = data.income;
-
-        return toReturn;
-    }, 0);
-    let complementDataMax = 1000 - dataMax % 1000;
-    if ((dataMax + complementDataMax) % 2) complementDataMax += 1000;
 
     return (
         <div className="flex flex-col gap-4 w-full h-full justify-between">
@@ -81,8 +72,8 @@ export function ExpensesVsIncomesBarChart(props: ExpensesVsIncomesBarChartProps)
                 />
                 <YAxis
                     width="auto"
-                    // domain={[0, `dataMax + ${complementDataMax.toFixed(0)}`]}
-                    tickFormatter={(value) => `R$${(value / 1000).toFixed(2)}k`}
+                    // Axis labels only, short pt-BR form: 150000 cents -> "R$ 1,5 mil".
+                    tickFormatter={(value: number) => (value / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL", notation: "compact" })}
                     axisLine={false}
                     tickLine={false}
                     tickSize={12}
@@ -93,10 +84,10 @@ export function ExpensesVsIncomesBarChart(props: ExpensesVsIncomesBarChartProps)
                     contentStyle={{ borderRadius: 10, padding: 12 }}
                     formatter={(value, name) => {
                         if (typeof value === "number" && typeof name === "string") {
-                            return [formatMoney(String(value.toFixed(2))), mappedLegend[name]];
+                            return [formatMoney(String(value)), mappedLegend[name]];
                         }
 
-                        return [value, name] as [any, any];
+                        return [value, name];
                     }}
                     cursor={{ fillOpacity: 0.3 }}
                 />

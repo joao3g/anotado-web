@@ -34,16 +34,22 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
     const [cardId, setCardId] = useState(props.data?.card?.id || props.prefill?.cardId || "");
     const [cardOptions, setCardOptions] = useState<{ value: string, title: string, selected?: boolean }[]>();
     const [description, setDescription] = useState(props.data?.description || "");
+    // True while the request runs: the button is disabled, so a double tap can't create the expense twice.
+    const [saving, setSaving] = useState(false);
 
     const { addToast } = useToast();
 
     async function insertOrUpdateExpense(e: React.MouseEvent) {
+        if (saving) return;
+
         // A new expense needs a category. An existing one may stay "Sem categoria".
         if (!props.data && !categoryId) return addToast("Selecione uma categoria.", "error");
         // Every CREDIT expense needs a card: its closing day decides the invoice month.
         if (paymentMethod === "CREDIT" && !cardId) {
             return addToast(cardOptions?.length ? "Selecione um cartão." : "Cadastre um cartão na página Cartões.", "error");
         }
+
+        setSaving(true);
 
         try {
             if (paymentMethod) {
@@ -70,8 +76,10 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
 
                 props.onSuccess(e);
             }
-        } catch (e) {
+        } catch {
             addToast("Erro ao inserir despesa!", "error");
+        } finally {
+            setSaving(false);
         }
     }
 
@@ -86,7 +94,7 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
                         selected: category.id === props.data?.category?.id
                     })));
                 }
-            } catch (e) {
+            } catch {
                 addToast("Erro ao buscar categorias!", "error");
             }
         }
@@ -99,7 +107,7 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
                     title: cardLabel(card),
                     selected: card.id === (props.data?.card?.id ?? props.prefill?.cardId)
                 })));
-            } catch (e) {
+            } catch {
                 addToast("Erro ao buscar cartões!", "error");
             }
         }
@@ -107,6 +115,8 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
         updateCategoriesOptions();
         updateCardOptions();
 
+    // Runs once when the modal opens. addToast is a new function on every render, so listing it would reload the options after each toast.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     return (
@@ -218,7 +228,8 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
                         <Button
                             variant="primary"
                             onClick={(e) => insertOrUpdateExpense(e)}
-                        >{ props.data ? "Editar despesa" : "Cadastrar despesa" }</Button>
+                            disabled={saving}
+                        >{ saving ? "Salvando..." : props.data ? "Editar despesa" : "Cadastrar despesa" }</Button>
                     </div>
                     {/* <Button>Cadastrar</Button> */}
                 </div>

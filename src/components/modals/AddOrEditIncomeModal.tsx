@@ -22,9 +22,15 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
     // Before, 01/12 (UTC midnight) became 30/11 locally, and the backend moved it to 01/11: one month early.
     const [date, setDate] = useState(props.data?.date ? props.data.date.slice(0, 10) : new Date().toLocaleDateString("en-CA"));
 
+    // True while the request runs: the button is disabled, so a double tap can't create the income twice.
+    const [saving, setSaving] = useState(false);
+
     const { addToast } = useToast();
 
     async function insertOrUpdateIncome(e: React.MouseEvent) {
+        if (saving) return;
+        setSaving(true);
+
         try {
             const data = {
                 title,
@@ -43,9 +49,11 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
             }
 
             props.onSuccess(e);
-        } catch (e) {
+        } catch {
             if (props.data) addToast("Erro ao editar entrada!", "error");
             else addToast("Erro ao inserir entrada!", "error");
+        } finally {
+            setSaving(false);
         }
     }
 
@@ -104,7 +112,8 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
                         <Button
                             variant="primary"
                             onClick={(e) => insertOrUpdateIncome(e)}
-                        >{ props.data ? "Editar entrada" : "Cadastrar entrada" }</Button>
+                            disabled={saving}
+                        >{ saving ? "Salvando..." : props.data ? "Editar entrada" : "Cadastrar entrada" }</Button>
                     </div>
                     {/* <Button>Cadastrar</Button> */}
                 </div>
