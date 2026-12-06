@@ -4,7 +4,7 @@ import { useLoaderData } from "react-router";
 import { isAxiosError } from 'axios';
 import { MoreOptionButton } from '../components/Input';
 import { Button } from '../components/Button';
-import { Edit, Plus, Trash } from 'lucide-react';
+import { Edit, FileSearch, Plus, Trash } from 'lucide-react';
 import DeleteModal from '../components/modals/DeleteConfirmModal';
 import { useToast } from '../hooks/useToast';
 import { amountToCents, formatMoney, getOptionsPopupPosition } from '../utils';
@@ -13,6 +13,7 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { useDate } from '../hooks/useDate';
 import type { Card } from '../api/types/card';
 import { AddOrEditCardModal } from '../components/modals/AddOrEditCardModal';
+import { InvoiceCheckModal } from '../components/modals/InvoiceCheckModal';
 import { deleteCard } from '../api/services/card.service';
 import { cardsQuery } from '../queries/cards';
 import { CardIcon } from '../components/Icon';
@@ -32,6 +33,7 @@ export default function Main() {
 
     const [addOrEditModalOpen, setAddOrEditModalOpen] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [invoiceCheckModalOpen, setInvoiceCheckModalOpen] = useState(false);
     const [showMoreOptionsModal, setShowMoreOptionsModal] = useState(false);
     const [moreOptionsModalCoordinates, setMoreOptionsModalCoordinates] = useState([0, 0]);
 
@@ -93,7 +95,7 @@ export default function Main() {
     }
 
     function handleMoreOptionsButton(e: React.MouseEvent, card: Card) {
-        const [calcX, calcY] = getOptionsPopupPosition(e);
+        const [calcX, calcY] = getOptionsPopupPosition(e, { width: 176, height: 130 }); // w-44, 3 items
 
         setSelectedCard(card);
         setMoreOptionsModalCoordinates([calcX, calcY]);
@@ -113,7 +115,7 @@ export default function Main() {
                     />
 
                     <div
-                        className={`fixed flex flex-col rounded-3xl w-40 bg-white z-999 border-1 border-slate-200 shadow-lg`}
+                        className={`fixed flex flex-col rounded-3xl w-44 bg-white z-999 border-1 border-slate-200 shadow-lg`}
                         style={{ left: moreOptionsModalCoordinates[0], top: moreOptionsModalCoordinates[1] }}
                     >
                         <button
@@ -125,6 +127,17 @@ export default function Main() {
                         >
                             <Edit size={16} />
                             Editar
+                        </button>
+
+                        <button
+                            className="flex items-center gap-2 whitespace-nowrap border-b-1 px-4 py-2 border-slate-200 hover:bg-slate-200/30 hover:cursor-pointer"
+                            onClick={() => {
+                                setInvoiceCheckModalOpen(true);
+                                setShowMoreOptionsModal(false);
+                            }}
+                        >
+                            <FileSearch size={16} />
+                            Conferir fatura
                         </button>
 
                         <button
@@ -149,6 +162,16 @@ export default function Main() {
                     }}
                     onSuccess={handleAddOrEdit}
                     data={selectedCard}
+                />
+                : null}
+
+            {invoiceCheckModalOpen && selectedCard ?
+                <InvoiceCheckModal
+                    card={selectedCard}
+                    onClose={() => {
+                        setInvoiceCheckModalOpen(false);
+                        setSelectedCard(undefined);
+                    }}
                 />
                 : null}
 
