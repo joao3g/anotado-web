@@ -1,13 +1,6 @@
-import { createContext, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { CircleCheck, CircleX, Info, X } from "lucide-react";
-
-type ToastType = "info" | "error" | "success";
-
-type ToastContextType = {
-    addToast: (message: string, type?: ToastType) => void
-}
-
-export const ToastContext = createContext<ToastContextType | null>(null);
+import { ToastContext, type ToastType } from "./contexts.ts";
 
 type Toast = {
     id: number

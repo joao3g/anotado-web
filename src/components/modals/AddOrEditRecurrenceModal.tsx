@@ -125,6 +125,8 @@ export function AddOrEditRecurrenceModal(props: AddOrEditRecurrenceModalProps) {
 
         updateCategoriesOptions();
         if (!isEdit) updateCardOptions();
+    // Runs once when the modal opens. addToast is a new function on every render, so listing it would reload the options after each toast.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     return (
