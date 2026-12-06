@@ -14,22 +14,24 @@ type AddOrEditExpenseModalProps = {
     onClose: React.MouseEventHandler
     onSuccess: React.MouseEventHandler
     data?: Expense
+    // Starts a NEW credit expense with these values (e.g. a line missing from the card invoice). The user still saves it.
+    prefill?: { title: string, amountCents: number, date: string, cardId: string }
 }
 
 export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
 
-    const [paymentMethod, setPaymentMethod] = useState<typeof PaymentMethod[keyof typeof PaymentMethod] | undefined>(props.data?.paymentMethod);
-    const [title, setTitle] = useState(props.data?.title || "");
+    const [paymentMethod, setPaymentMethod] = useState<typeof PaymentMethod[keyof typeof PaymentMethod] | undefined>(props.data?.paymentMethod ?? (props.prefill ? "CREDIT" : undefined));
+    const [title, setTitle] = useState(props.data?.title || props.prefill?.title || "");
     // Integer cents: no float math in the form.
-    const [amountCents, setAmountCents] = useState(props.data ? amountToCents(props.data.amount) : 0);
+    const [amountCents, setAmountCents] = useState(props.data ? amountToCents(props.data.amount) : props.prefill?.amountCents ?? 0);
     // "YYYY-MM-DD" string end to end: no Date object, so Brazil (UTC-3) never shifts the day.
     // The API sends UTC midnight ("2026-12-05T00:00:00.000Z"), so the first 10 chars are the stored day.
-    const [date, setDate] = useState(props.data?.transactionDate ? props.data.transactionDate.slice(0, 10) : new Date().toLocaleDateString("en-CA"));
+    const [date, setDate] = useState(props.data?.transactionDate ? props.data.transactionDate.slice(0, 10) : props.prefill?.date ?? new Date().toLocaleDateString("en-CA"));
     // "" when the expense has no category (its category was deleted).
     const [categoryId, setCategoryId] = useState(props.data?.category?.id || "");
     const [categoryOptions, setCategoryOptions] = useState<{ value: string, title: string, selected?: boolean }[]>();
     // Only used for CREDIT. "" = no card chosen yet.
-    const [cardId, setCardId] = useState(props.data?.card?.id || "");
+    const [cardId, setCardId] = useState(props.data?.card?.id || props.prefill?.cardId || "");
     const [cardOptions, setCardOptions] = useState<{ value: string, title: string, selected?: boolean }[]>();
     const [description, setDescription] = useState(props.data?.description || "");
 
@@ -95,7 +97,7 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
                 setCardOptions(cards.map(card => ({
                     value: card.id,
                     title: cardLabel(card),
-                    selected: card.id === props.data?.card?.id
+                    selected: card.id === (props.data?.card?.id ?? props.prefill?.cardId)
                 })));
             } catch (e) {
                 addToast("Erro ao buscar cartões!", "error");

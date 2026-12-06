@@ -1,4 +1,4 @@
-import type { Card, CardCreate, CardUpdate } from "../types/card";
+import type { Card, CardCreate, CardUpdate, InvoiceCheckRequest, InvoiceCheckResult } from "../types/card";
 import { api } from "./client";
 
 export const createCard = async (cardData: CardCreate) => {
@@ -20,4 +20,12 @@ export const listCards = async () => {
 
 export const deleteCard = async (cardId: string) => {
     await api.delete<void>(`/card/delete/${cardId}`);
+}
+
+
+// Reads the invoice on the server (nothing is saved) and compares it with the card's expenses of that month.
+export const checkInvoice = async (cardId: string, request: InvoiceCheckRequest) => {
+    const { data } = await api.post<InvoiceCheckResult>(`/card/${cardId}/invoice-check`, request);
+
+    return data;
 }

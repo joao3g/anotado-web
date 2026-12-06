@@ -28,3 +28,37 @@ export type CardUpdate = {
 // "Nubank •••• 1234", or only "Nubank" when the digits are not informed.
 export const cardLabel = (card: Pick<Card, "title" | "lastFourDigits">) =>
     card.lastFourDigits ? `${card.title} •••• ${card.lastFourDigits}` : card.title;
+
+// "Conferir fatura": the invoice file (base64) and the month the invoice is due ("YYYY-MM-01").
+export type InvoiceCheckRequest = {
+    month: string
+    mediaType: "application/pdf" | "text/csv"
+    data: string
+}
+
+// A line read from the invoice. amount is always positive with 2 decimals; kind says charge or credit.
+export type InvoiceLine = {
+    date: string | null // "YYYY-MM-DD"
+    description: string
+    amount: string
+    kind: "PURCHASE" | "FEE" | "PAYMENT" | "REFUND" | "OTHER"
+    installment: { number: number, total: number } | null
+}
+
+export type InvoiceAppExpense = {
+    id: string
+    title: string
+    amount: string
+    transactionDate: string // "YYYY-MM-DD"
+    installmentNumber: number | null
+}
+
+export type InvoiceCheckResult = {
+    month: string // "YYYY-MM"
+    card: { id: string, title: string }
+    matched: { line: InvoiceLine, expense: InvoiceAppExpense }[]
+    missingInApp: InvoiceLine[]
+    notOnInvoice: InvoiceAppExpense[]
+    ignored: (InvoiceLine & { reason: "PAYMENT" | "REFUND" | "OTHER" | "INVALID" })[]
+    totals: { invoiceCharges: string, invoiceCredits: string, app: string } // Money as "1234.56"
+}
