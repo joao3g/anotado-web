@@ -1,11 +1,5 @@
-import { createContext, useState, type ReactNode } from "react"
-
-type DateContextType = {
-    currentDate: Date
-    setCurrentDate: React.Dispatch<React.SetStateAction<Date>>
-}
-
-export const DateContext = createContext<DateContextType | null>(null)
+import { useState, type ReactNode } from "react"
+import { DateContext } from "./contexts.ts"
 
 export function DateProvider({ children }: { children: ReactNode }) {
     const [currentDate, setCurrentDate] = useState(new Date());

@@ -1,18 +1,10 @@
-import { createContext, useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { isAxiosError } from "axios"
 import { type User } from "../api/types/auth.ts"
 import * as authService from "../api/services/auth.service.ts"
 import { queryClient } from "../queryClient.ts"
 
-type AuthContextType = {
-    user: User | null
-    login: (token: string, user: User) => void
-    logout: () => void
-    // Reloads the user from the API (after profile, photo or family changes)
-    refreshUser: () => Promise<User>
-}
-
-export const AuthContext = createContext<AuthContextType | null>(null)
+import { AuthContext } from "./contexts.ts"
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);

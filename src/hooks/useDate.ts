@@ -1,5 +1,5 @@
 import { useContext } from "react"
-import { DateContext } from "../context/DateContext"
+import { DateContext } from "../context/contexts"
 
 export function useDate() {
     const context = useContext(DateContext)

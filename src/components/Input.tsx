@@ -84,7 +84,7 @@ type SelectCardProps = {
     title: string
     description?: string
     selected?: boolean
-    onClick: Function
+    onClick: () => void
 }
 
 export function SelectCard(props: SelectCardProps) {
@@ -131,7 +131,7 @@ export function Select(props: SelectProps) {
 }
 
 type SliderProps = {
-    onChange: Function
+    onChange: () => void
     checked?: boolean // Optional: when given, the switch shows this value (e.g. in edit modals)
 }
 

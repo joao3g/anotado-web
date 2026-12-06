@@ -99,23 +99,23 @@ export default function Main() {
                         data={[
                             {
                                 name: 'Fevereiro',
-                                expense: 4700,
-                                income: 6000
+                                expense: 470000,
+                                income: 600000
                             },
                             {
                                 name: 'Março',
-                                expense: 1700,
-                                income: 3000
+                                expense: 170000,
+                                income: 300000
                             },
                             {
                                 name: 'Abril',
-                                expense: 5700,
-                                income: 8000
+                                expense: 570000,
+                                income: 800000
                             },
                             {
                                 name: 'Maio',
-                                expense: 5200,
-                                income: 4000
+                                expense: 520000,
+                                income: 400000
                             }
                         ]}
                         legend={{
@@ -131,23 +131,23 @@ export default function Main() {
                         data={[
                             {
                                 name: "Travel",
-                                value: 412,
+                                value: 41200,
                                 fill: "#796AE5"
                             },{
                                 name: "Housing",
-                                value: 1850,
+                                value: 185000,
                                 fill: "#C37F00"
                             },{
                                 name: "Food & Dining",
-                                value: 228.90,
+                                value: 22890,
                                 fill: "#009A4D"
                             },{
                                 name: "Shopping",
-                                value: 198.20,
+                                value: 19820,
                                 fill: "#796AE5"
                             },{
                                 name: "Transport",
-                                value: 102.5,
+                                value: 10250,
                                 fill: "#00B5B5"
                             }
                         ]}

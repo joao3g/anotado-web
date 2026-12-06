@@ -48,7 +48,7 @@ function getExpensesByCategoryPieData(expensesSummarized: ExpenseSummarized | un
 
     expensesSummarized?.summarizedByCategory.forEach(item => {
         data.push({
-            value: Number(item._sum.amount),
+            value: amountToCents(item._sum.amount),
             fill: "#" + (item.categoryColor ?? UNCATEGORIZED_COLOR),
             name: item.categoryTitle ?? UNCATEGORIZED_TITLE
         });
@@ -60,7 +60,7 @@ function getExpensesByCategoryPieData(expensesSummarized: ExpenseSummarized | un
 function getExpensesByPaymentMethodPieData(expensesSummarized: ExpenseSummarized | undefined) {
     return expensesSummarized?.summarizedByPaymentMethod.map(item => {
         return {
-            value: Number(item._sum.amount),
+            value: amountToCents(item._sum.amount),
             fill: "#" + PAYMENT_METHOD_TO_COLOR_MAP[item.paymentMethod],
             name: PAYMENT_METHOD_MAP[item.paymentMethod]
         }
@@ -76,9 +76,9 @@ function getIncomesVsExpensesBarChartData(startDate: Date, expensesTotalCents: n
     for (let index = 0; index < incomesTotalCents.length; index++) {
         data.push({
             name: startDate.toLocaleDateString("pt-BR", { month: "long" })[0].toUpperCase() + startDate.toLocaleDateString("pt-BR", { month: "long" }).slice(1),
-            // The chart works in reais. The division is only for drawing; totals are summed in cents.
-            expense: expensesTotalCents[index] / 100,
-            income: incomesTotalCents[index] / 100
+            // Integer cents: the chart formats them with formatMoney.
+            expense: expensesTotalCents[index],
+            income: incomesTotalCents[index]
         });
 
         startDate = getMonthOffset(startDate, +1);
@@ -274,6 +274,15 @@ export default function Main() {
         carryoverCents: carryoverQuery.data ? amountToCents(carryoverQuery.data.carryover) : 0
     }
 
+    // A failed load must not look like an empty month: the user could think the data is gone.
+    // The carryover is left out: its card already says when it could not be computed.
+    const failedQueries = [expensesSummarizedQuery, ...expensesQueries, ...incomesQueries].filter(query => query.isError);
+    const isRetrying = failedQueries.some(query => query.isFetching);
+
+    function retryFailedQueries() {
+        failedQueries.forEach(query => query.refetch());
+    }
+
     const incomeTotalCents = data.incomesTotalCents[2];
     const expenseTotalCents = data.expensesTotalCents[2];
     const previousMonthName = getMonthOffset(currentDate, -1).toLocaleDateString("pt-BR", { month: "long" });
@@ -375,8 +384,8 @@ export default function Main() {
                     </span>
                 </div>
 
-                {/* Hidden on phones (< md) */}
-                <div className="hidden md:flex gap-2">
+                {/* Hidden on phones (< md), and on the error screen: with data missing, the report would be incomplete. */}
+                <div className={`${failedQueries.length > 0 ? "hidden" : "hidden md:flex"} gap-2`}>
                     <div className="w-full md:w-[180px]">
                         <Button variant="secondary" onClick={handleExportReport} disabled={isLoading || !hasMonthData}>Exportar relatório</Button>
                     </div>
@@ -388,6 +397,21 @@ export default function Main() {
                 {
                     isLoading ?
                         <DashboardSkeleton />
+                        :
+                        failedQueries.length > 0 ?
+                            <div className="col-span-full">
+                                <CardSkeleton>
+                                    <div className="flex flex-col gap-4 justify-center items-center py-12">
+                                        <span className="text-lg font-[600] text-center">Não foi possível carregar o painel</span>
+                                        <span className="text-sm text-center text-neutral-600">Seus dados estão salvos. Verifique sua conexão e tente de novo.</span>
+                                        <div className="w-max">
+                                            <Button variant="secondary" onClick={retryFailedQueries} disabled={isRetrying}>
+                                                {isRetrying ? "Carregando..." : "Tentar novamente"}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </CardSkeleton>
+                            </div>
                         :
                         data.incomes?.length || data.expenses?.length ?
                             <>

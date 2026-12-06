@@ -42,9 +42,15 @@ export function AddOrEditCardModal(props: AddOrEditCardModalProps) {
         return null;
     }
 
+    // True while the request runs: the button is disabled, so a double tap can't create the card twice.
+    const [saving, setSaving] = useState(false);
+
     async function insertOrUpdateCard(e: React.MouseEvent) {
+        if (saving) return;
         const error = validate();
         if (error) return addToast(error, "error");
+
+        setSaving(true);
 
         try {
             if (props.data) {
@@ -66,6 +72,8 @@ export function AddOrEditCardModal(props: AddOrEditCardModalProps) {
         } catch {
             if (props.data) addToast("Erro ao editar cartão!", "error");
             else addToast("Erro ao inserir cartão!", "error");
+        } finally {
+            setSaving(false);
         }
     }
 
@@ -170,7 +178,8 @@ export function AddOrEditCardModal(props: AddOrEditCardModalProps) {
                         <Button
                             variant="primary"
                             onClick={(e) => insertOrUpdateCard(e)}
-                        >{props.data ? "Editar cartão" : "Cadastrar cartão"}</Button>
+                            disabled={saving}
+                        >{saving ? "Salvando..." : props.data ? "Editar cartão" : "Cadastrar cartão"}</Button>
                     </div>
                 </div>
             </div>

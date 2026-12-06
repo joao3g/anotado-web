@@ -5,6 +5,7 @@ import { Circle } from 'lucide-react';
 type CustomPieChartProps = {
     data: {
         name: string
+        // Integer cents ("150.90" -> 15090): no float math on money.
         value: number
         fill: string
     }[]
@@ -19,6 +20,12 @@ export function CustomPieChart(props: CustomPieChartProps) {
     props.data.sort((a, b) => b.value - a.value);
 
     const total = props.data.reduce((acc, data) => acc + data.value, 0);
+
+    // pt-BR format: "12,50%".
+    function formatPercent(cents: number) {
+        if (total === 0) return "0,00%";
+        return `${(cents * 100 / total).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    }
 
     return (
         <div className="flex flex-col gap-4 items-center w-full h-full justify-between">
@@ -49,7 +56,7 @@ export function CustomPieChart(props: CustomPieChartProps) {
                         contentStyle={{ borderRadius: 10, padding: 12 }}
                         formatter={(value) => {
                             if (typeof value === "number") {
-                                return formatMoney(String(value.toFixed(2)));
+                                return formatMoney(String(value));
                             }
 
                             return value;
@@ -68,7 +75,7 @@ export function CustomPieChart(props: CustomPieChartProps) {
                                     <span className="text-xs font-[300]">{entry.name}</span>
                                 </div>
 
-                                <span className="text-xs font-semibold">{formatMoney(String(entry.value.toFixed(2)))} ({(entry.value / total * 100).toFixed(2)}%)</span>
+                                <span className="text-xs font-semibold">{formatMoney(String(entry.value))} ({formatPercent(entry.value)})</span>
                             </div>
                         ))
                     }

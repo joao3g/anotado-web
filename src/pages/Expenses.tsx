@@ -1,5 +1,5 @@
 import type { Expense } from '../api/types/expense';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { SearchInput } from '../components/Input';
 import { Button } from '../components/Button';
 import { Plus, TrendingDown } from 'lucide-react';
@@ -54,6 +54,29 @@ function ExpensesTableSkeleton() {
     );
 }
 
+// Newest purchase first. Sorts a copy: the array may be the TanStack Query cache.
+function handleTableData(expenses: Expense[] | undefined) {
+    return expenses && [...expenses]
+        .sort((a: Expense, b: Expense) => (new Date(b.transactionDate)).getTime() - (new Date(a.transactionDate)).getTime());
+}
+
+function filterExpenses(expenses: Expense[] | undefined, search: string) {
+    if (!search) return expenses;
+
+    const normalizedSearch = search.toLowerCase();
+
+    return expenses?.filter(expense =>
+        expense.title.toLowerCase().includes(normalizedSearch) ||
+        expense.description?.toLowerCase().includes(normalizedSearch) ||
+        (expense.category?.title ?? UNCATEGORIZED_TITLE).toLowerCase().includes(normalizedSearch) ||
+        formatMoney(String(amountToCents(expense.amount))).toLowerCase().includes(normalizedSearch) ||
+        PAYMENT_METHOD_MAP[expense.paymentMethod]
+            .toLowerCase()
+            .includes(normalizedSearch) ||
+        (expense.card?.title ?? "").toLowerCase().includes(normalizedSearch)
+    );
+}
+
 export default function Main() {
     const { addToast } = useToast();
 
@@ -68,34 +91,12 @@ export default function Main() {
     const [addModalOpen, setAddModalOpen] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [search, setSearch] = useState("");
-    const [tableData, setTableData] = useState(handleTableData(query.data));
-
-    useEffect(() => setTableData(handleTableData(query.data)), [query.data])
+    // The search runs on Enter. The table is computed from the data on each render, so a refetch keeps the filter.
+    const [appliedSearch, setAppliedSearch] = useState("");
+    const tableData = handleTableData(filterExpenses(query.data, appliedSearch));
 
     function handleSearch() {
-        let filteredExpenses = query.data;
-
-        if (search) {
-            const normalizedSearch = search.toLowerCase();
-
-            filteredExpenses = query.data?.filter(expense =>
-                expense.title.toLowerCase().includes(normalizedSearch) ||
-                expense.description?.toLowerCase().includes(normalizedSearch) ||
-                (expense.category?.title ?? UNCATEGORIZED_TITLE).toLowerCase().includes(normalizedSearch) ||
-                formatMoney(String(amountToCents(expense.amount))).toLowerCase().includes(normalizedSearch) ||
-                PAYMENT_METHOD_MAP[expense.paymentMethod]
-                    .toLowerCase()
-                    .includes(normalizedSearch) ||
-                (expense.card?.title ?? "").toLowerCase().includes(normalizedSearch)
-            );
-        }
-
-        if (filteredExpenses) setTableData(handleTableData(filteredExpenses));
-    };
-
-    function handleTableData(expenses: Expense[] | undefined) {
-        return expenses
-            ?.sort((a: Expense, b: Expense) => (new Date(b.transactionDate)).getTime() - (new Date(a.transactionDate)).getTime());
+        setAppliedSearch(search);
     }
 
     function handleAddOrEdit() {
