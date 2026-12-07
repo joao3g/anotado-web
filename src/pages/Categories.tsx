@@ -51,6 +51,13 @@ export default function Main() {
     // Failed: the totals are unknown. Showing R$ 0,00 would be a wrong number.
     const expensesFailed = queries[0].isError;
 
+    // Integer cents, like every other total. Shown only when the month has some (never while loading or failed).
+    const uncategorizedExpenses = expensesFailed ? [] : expenses?.filter(expense => !expense.category) ?? [];
+    const uncategorized = {
+        count: uncategorizedExpenses.length,
+        totalCents: uncategorizedExpenses.reduce((acc, expense) => acc + amountToCents(expense.amount), 0)
+    };
+
     async function deleteSelectedCategory() {
         try {
             if (selectedCategory) await deleteCategory(selectedCategory.id);
@@ -227,6 +234,25 @@ export default function Main() {
                             </div>
                         )
                     }
+
+                    {/* Expenses without a category: left out before, so this page's total disagreed with the Dashboard.
+                        Read-only (no menu): it is not a category that can be edited or deleted. */}
+                    {uncategorized.count > 0 ?
+                        <div className="col-span-1">
+                            <CardSkeleton>
+                                <div className="flex items-center gap-2 mb-6 min-h-11">
+                                    <CategoryIcon color="A3A3A3" />
+                                    <div className="flex flex-col min-w-0">
+                                        <span className="text-base font-[600] break-words">Sem categoria</span>
+                                        <span className="text-[11px]/2 text-neutral-600">
+                                            {uncategorized.count} {uncategorized.count === 1 ? "despesa" : "despesas"}
+                                        </span>
+                                    </div>
+                                </div>
+                                <span className="font-[600] text-2xl">{formatMoney(String(uncategorized.totalCents))}</span>
+                            </CardSkeleton>
+                        </div>
+                        : null}
                 </div>
             </div>
         </>

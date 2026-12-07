@@ -141,6 +141,10 @@ export default function Main() {
                     description={cancelDescription(selectedRecurrence)}
                     onDelete={cancelSelectedRecurrence}
                     onClose={closeModals}
+                    // "Cancelar" next to a red "Deletar" read as two ways to cancel: name both actions.
+                    confirmLabel="Cancelar recorrência"
+                    pendingLabel="Cancelando..."
+                    cancelLabel="Manter recorrência"
                 />
                 : null}
 

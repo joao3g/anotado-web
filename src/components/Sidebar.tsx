@@ -9,14 +9,12 @@ import {
     CreditCard
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
-import { useDate } from "../hooks/useDate";
 import { useLocation, useNavigate } from "react-router";
 import { useState } from "react";
 import { AddOrEditExpenseModal } from "./modals/AddOrEditExpenseModal";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
-import { queryClient } from "../Routes";
-import { expensesByMonthQuery } from "../queries/expenses";
+import { invalidateAfterExpenseChange } from "../queries/expenses";
 import { MonthSelector } from "./MonthSelector";
 import { AccountMenu } from "./AccountMenu";
 
@@ -63,7 +61,6 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
 
     const navigate = useNavigate();
     const { pathname } = useLocation();
-    const { currentDate } = useDate();
 
     function logout() {
         props.onClose();
@@ -84,8 +81,7 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
 
     function handleNewExpense() {
         setExpenseModalOpen(false);
-        queryClient.refetchQueries({ queryKey: [expensesByMonthQuery(currentDate).queryKey[0]] });
-        queryClient.invalidateQueries({ queryKey: ['carryover'] }); // A new expense can change what was left in earlier months
+        invalidateAfterExpenseChange(); // Also the Dashboard charts, which this used to skip
     }
 
     return (
