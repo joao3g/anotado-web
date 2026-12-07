@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Input, SelectCard, Select } from "../Input";
 import { Button } from "../Button";
-import { CreditCard, Ticket, Wallet, X } from "lucide-react";
+import { Modal } from "./Modal";
+import { CreditCard, Ticket, Wallet } from "lucide-react";
 import { listCategories } from "../../api/services/category.service";
 import { listCards } from "../../api/services/card.service";
 import { cardLabel } from "../../api/types/card";
@@ -11,8 +12,8 @@ import { useToast } from "../../hooks/useToast";
 import { amountToCents, centsToAmountString, formatMoney, inputToCents } from "../../utils";
 
 type AddOrEditExpenseModalProps = {
-    onClose: React.MouseEventHandler
-    onSuccess: React.MouseEventHandler
+    onClose: () => void
+    onSuccess: () => void
     data?: Expense
     // Starts a NEW credit expense with these values (e.g. a line missing from the card invoice). The user still saves it.
     prefill?: { title: string, amountCents: number, date: string, cardId: string }
@@ -43,7 +44,8 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
 
     const { addToast } = useToast();
 
-    async function insertOrUpdateExpense(e: React.MouseEvent) {
+    async function insertOrUpdateExpense(event: React.FormEvent) {
+        event.preventDefault(); // A <form>: no page reload
         if (saving) return;
 
         if (!title.trim()) return addToast("Dê um nome à despesa.", "error");
@@ -81,7 +83,7 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
                     addToast(paymentMethod === "CREDIT" && dueDate ? `Despesa salva na fatura que vence em ${longDate(dueDate)}.` : "Despesa criada com sucesso!", "success");
                 }
 
-                props.onSuccess(e);
+                props.onSuccess();
             }
         } catch {
             addToast("Erro ao inserir despesa!", "error");
@@ -127,120 +129,108 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
     }, []);
 
     return (
-        <div className="fixed inset-0 z-900 bg-black/60 flex items-center justify-center" onClick={props.onClose}>
-            <div className="flex flex-col gap-4 bg-white p-6 rounded-2xl w-[calc(100%-2rem)] max-w-xl max-h-[90dvh] overflow-y-auto" onClick={(event) => event.stopPropagation()}>
-                <div className="flex flex-row justify-between">
-                    <div className="flex flex-col">
-                        <span className="text-xl font-[600]">
-                            { props.data ? "Editar despesa" : "Nova despesa" }
-                        </span>
-                        <span className="text-xs text-neutral-600">
-                            Mapeie o que você gasta. <br />Compras no crédito são debitadas apenas na data de vencimento.
-                        </span>
-                    </div>
-                    <X
+        <Modal
+            title={props.data ? "Editar despesa" : "Nova despesa"}
+            description={<>Mapeie o que você gasta. <br />Compras no crédito são debitadas apenas na data de vencimento.</>}
+            onClose={props.onClose}
+            onSubmit={insertOrUpdateExpense}
+        >
+            <div className="flex gap-2">
+                <SelectCard
+                    icon={<Wallet size={16} />}
+                    title="Débito"
+                    description="Impacta sua carteira hoje"
+                    selected={paymentMethod === "DEBIT" ? true : false}
+                    onClick={() => setPaymentMethod("DEBIT")}
+                />
+
+                <SelectCard
+                    icon={<CreditCard size={16} />}
+                    title="Crédito"
+                    description="Impacta na próxima fatura"
+                    selected={paymentMethod === "CREDIT" ? true : false}
+                    onClick={() => setPaymentMethod("CREDIT")}
+                />
+
+                <SelectCard
+                    icon={<Ticket size={16} />}
+                    title="Vale"
+                    description="Alimentação / benefício"
+                    selected={paymentMethod === "VOUCHER" ? true : false}
+                    onClick={() => setPaymentMethod("VOUCHER")}
+                />
+            </div>
+
+            <Input
+                type="text"
+                label="Descrição"
+                value={title}
+                onChange={(e) => { setTitle(e.target.value); }}
+                placeholder="Ex.: Feira da semana"
+            />
+
+            <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
+                <Input
+                    type="text"
+                    label="Valor (R$)"
+                    inputMode="numeric"
+                    value={formatMoney(String(amountCents))}
+                    onChange={(e) => { setAmountCents(inputToCents(e.target.value)); }}
+                />
+
+                <Input
+                    type="date"
+                    label="Data da saída"
+                    value={date}
+                    onChange={(e) => { setDate(e.target.value) }}
+                />
+            </div>
+
+            {paymentMethod === "CREDIT" ?
+                (cardOptions && cardOptions.length === 0 ?
+                    <span className="text-xs text-orange-600">
+                        Nenhum cartão cadastrado. Cadastre um cartão na página Cartões para registrar compras no crédito.
+                    </span>
+                    :
+                    <Select
+                        label="Cartão"
+                        options={cardOptions}
+                        onChange={(e) => { setCardId(e.target.value); }}
+                    />
+                )
+                : null}
+
+            <Select
+                label="Categoria"
+                options={categoryOptions}
+                onChange={(e) => { setCategoryId(e.target.value); }}
+            />
+
+            <Input
+                type="text"
+                label="Anotação (Opcional)"
+                value={description}
+                onChange={(e) => { setDescription(e.target.value); }}
+                placeholder="Adicione uma anotação..."
+            />
+
+            <div className="flex flex-row justify-end gap-x-3 mt-2">
+                <div>
+                    <Button
+                        variant="secondary"
+                        type="button"
                         onClick={props.onClose}
-                        className="cursor-pointer"
-                    />
+                    >Cancelar</Button>
                 </div>
 
-                <div className="flex gap-2">
-                    <SelectCard
-                        icon={<Wallet size={16} />}
-                        title="Débito"
-                        description="Impacta sua carteira hoje"
-                        selected={paymentMethod === "DEBIT" ? true : false}
-                        onClick={() => setPaymentMethod("DEBIT")}
-                    />
-
-                    <SelectCard
-                        icon={<CreditCard size={16} />}
-                        title="Crédito"
-                        description="Impacta na próxima fatura"
-                        selected={paymentMethod === "CREDIT" ? true : false}
-                        onClick={() => setPaymentMethod("CREDIT")}
-                    />
-
-                    <SelectCard
-                        icon={<Ticket size={16} />}
-                        title="Vale"
-                        description="Alimentação / benefício"
-                        selected={paymentMethod === "VOUCHER" ? true : false}
-                        onClick={() => setPaymentMethod("VOUCHER")}
-                    />
-                </div>
-
-                <Input
-                    type="text"
-                    label="Descrição"
-                    value={title}
-                    onChange={(e) => { setTitle(e.target.value); }}
-                    placeholder="Ex.: Feira da semana"
-                />
-
-                <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
-                    <Input
-                        type="text"
-                        label="Valor (R$)"
-                        inputMode="numeric"
-                        value={formatMoney(String(amountCents))}
-                        onChange={(e) => { setAmountCents(inputToCents(e.target.value)); }}
-                    />
-
-                    <Input
-                        type="date"
-                        label="Data da saída"
-                        value={date}
-                        onChange={(e) => { setDate(e.target.value) }}
-                    />
-                </div>
-
-                {paymentMethod === "CREDIT" ?
-                    (cardOptions && cardOptions.length === 0 ?
-                        <span className="text-xs text-orange-600">
-                            Nenhum cartão cadastrado. Cadastre um cartão na página Cartões para registrar compras no crédito.
-                        </span>
-                        :
-                        <Select
-                            label="Cartão"
-                            options={cardOptions}
-                            onChange={(e) => { setCardId(e.target.value); }}
-                        />
-                    )
-                    : null}
-
-                <Select
-                    label="Categoria"
-                    options={categoryOptions}
-                    onChange={(e) => { setCategoryId(e.target.value); }}
-                />
-
-                <Input
-                    type="text"
-                    label="Anotação (Opcional)"
-                    value={description}
-                    onChange={(e) => { setDescription(e.target.value); }}
-                    placeholder="Adicione uma anotação..."
-                />
-
-                <div className="flex flex-row justify-end gap-x-3 mt-2">
-                    <div>
-                        <Button
-                            variant="secondary"
-                            onClick={props.onClose}
-                        >Cancelar</Button>
-                    </div>
-
-                    <div>
-                        <Button
-                            variant="primary"
-                            onClick={(e) => insertOrUpdateExpense(e)}
-                            disabled={saving}
-                        >{ saving ? "Salvando..." : props.data ? "Editar despesa" : "Cadastrar despesa" }</Button>
-                    </div>
-                    {/* <Button>Cadastrar</Button> */}
+                <div>
+                    <Button
+                        variant="primary"
+                        type="submit"
+                        disabled={saving}
+                    >{ saving ? "Salvando..." : props.data ? "Editar despesa" : "Cadastrar despesa" }</Button>
                 </div>
             </div>
-        </div>
+        </Modal>
     );
 }

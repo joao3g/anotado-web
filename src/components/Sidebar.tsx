@@ -20,16 +20,32 @@ import { expensesByMonthQuery } from "../queries/expenses";
 import { MonthSelector } from "./MonthSelector";
 import { AccountMenu } from "./AccountMenu";
 
-function SidebarButton(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+// The current page is marked with aria-current, not `disabled`: a disabled button is skipped by the keyboard
+// and announced as "unavailable" by screen readers.
+function SidebarButton({ active, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { active: boolean }) {
     return (
         <button
-            className="px-4 py-2 text-neutral-600 font-[400] bg-transparent hover:text-ink hover:bg-neutral-100/70 disabled:bg-brand/10 disabled:text-brand rounded-full cursor-pointer w-full"
+            type="button"
+            aria-current={active ? "page" : undefined}
+            className={`px-4 py-2 font-[400] rounded-full cursor-pointer w-full focus-visible:outline-2 focus-visible:outline-brand ${active ? "bg-brand/10 text-brand" : "text-neutral-600 bg-transparent hover:text-ink hover:bg-neutral-100/70"}`}
             {...props}
         >
             {props.children}
         </button>
     )
 }
+
+const NAV_ITEMS = [
+    { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { path: "/incomes", label: "Entradas", icon: BanknoteArrowUp },
+    { path: "/expenses", label: "Despesas", icon: BanknoteArrowDown },
+    { path: "/recurrences", label: "Recorrências", icon: Repeat },
+    { path: "/cards", label: "Cartões", icon: CreditCard },
+    { path: "/categories", label: "Categorias", icon: Tags },
+];
+
+// Pages where the floating "+" (new expense) is the main action. Elsewhere each page has its own main button.
+const FLOATING_ADD_PATHS = ["/dashboard", "/expenses"];
 
 type SidebarProps = {
     // Drawer state on small screens (< lg). On lg and up the sidebar is always visible.
@@ -91,14 +107,17 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
                 onClick={props.onClose}
             />
 
-            {/* Mobile only: floating "add expense" button */}
+            {/* Mobile only: floating "add expense" button, on the pages where adding an expense is the main action */}
+            {FLOATING_ADD_PATHS.includes(pathname) ?
             <button
+                type="button"
                 aria-label="Adicionar despesa"
                 className="lg:hidden fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 flex justify-center items-center size-14 rounded-full cursor-pointer text-brand-cream bg-brand shadow-brand/25 shadow-lg"
                 onClick={openExpenseModal}
             >
                 <Plus size={24} strokeWidth={2.5} />
             </button>
+            : null}
 
             <nav
                 ref={navRef}
@@ -107,10 +126,7 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
                 <div className="w-full">
                     <div className="flex justify-start items-center gap-2 px-6 h-20 w-full mt-[env(safe-area-inset-top)]">
                         <Icon />
-                        <div className="flex flex-col">
-                            <span className="text-ink text-[16px] font-[600]">Anotado</span>
-                            <span className="text-neutral-600 text-[11px]/3">Pro</span>
-                        </div>
+                        <span className="text-ink text-[16px] font-[600]">Anotado</span>
                     </div>
 
                     {/* Hidden below lg: the floating "+" button adds expenses there */}
@@ -129,47 +145,14 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
                     </div>
 
                     <div className="flex flex-col font-semibold py-4 px-4 gap-2">
-                        <SidebarButton disabled={pathname === "/dashboard" ? true : false} onClick={() => goTo("/dashboard")}>
-                            <div className="flex gap-2 items-center">
-                                <LayoutDashboard size={16} />
-                                <span className="text-sm">Dashboard</span>
-                            </div>
-                        </SidebarButton>
-
-                        <SidebarButton disabled={pathname === "/incomes" ? true : false} onClick={() => goTo("/incomes")}>
-                            <div className="flex gap-2 items-center">
-                                <BanknoteArrowUp size={16} />
-                                <span className="text-sm">Entradas</span>
-                            </div>
-                        </SidebarButton>
-
-                        <SidebarButton disabled={pathname === "/expenses" ? true : false} onClick={() => goTo("/expenses")}>
-                            <div className="flex gap-2 items-center">
-                                <BanknoteArrowDown size={16} />
-                                <span className="text-sm">Saídas</span>
-                            </div>
-                        </SidebarButton>
-
-                        <SidebarButton disabled={pathname === "/recurrences" ? true : false} onClick={() => goTo("/recurrences")}>
-                            <div className="flex gap-2 items-center">
-                                <Repeat size={16} />
-                                <span className="text-sm">Recorrências</span>
-                            </div>
-                        </SidebarButton>
-
-                        <SidebarButton disabled={pathname === "/cards" ? true : false} onClick={() => goTo("/cards")}>
-                            <div className="flex gap-2 items-center">
-                                <CreditCard size={16} />
-                                <span className="text-sm">Cartões</span>
-                            </div>
-                        </SidebarButton>
-
-                        <SidebarButton disabled={pathname === "/categories" ? true : false} onClick={() => goTo("/categories")}>
-                            <div className="flex gap-2 items-center">
-                                <Tags size={16} />
-                                <span className="text-sm">Categorias</span>
-                            </div>
-                        </SidebarButton>
+                        {NAV_ITEMS.map(item => (
+                            <SidebarButton key={item.path} active={pathname === item.path} onClick={() => goTo(item.path)}>
+                                <div className="flex gap-2 items-center">
+                                    <item.icon size={16} />
+                                    <span className="text-sm">{item.label}</span>
+                                </div>
+                            </SidebarButton>
+                        ))}
                     </div>
                 </div>
 
@@ -181,7 +164,7 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
 
                         <div className="flex flex-col">
                             <span className="text-ink text-[12px] font-[500]">{authContext.user?.group?.title}</span>
-                            <span className="text-neutral-600 text-[9px]/3">{authContext.user?.group?.totalMembers} membro{authContext.user?.group?.totalMembers === 1 ? "" : "s"}</span>
+                            <span className="text-neutral-600 text-xs">{authContext.user?.group?.totalMembers} membro{authContext.user?.group?.totalMembers === 1 ? "" : "s"}</span>
                         </div>
                     </div>
 

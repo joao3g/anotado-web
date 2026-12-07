@@ -148,23 +148,12 @@ export default function Main() {
                             <LoadingSkeleton className="h-4 w-56 rounded-lg my-1" />
                             : query.isError ? null :
                             <span className="text-sm/6 text-neutral-600">
-                                {`${query.data?.length} transações esse mês · ${formatMoney(String(expensesTotalCents))}`}
+                                {`${query.data?.length} ${query.data?.length === 1 ? "despesa" : "despesas"} neste mês · ${formatMoney(String(expensesTotalCents))}`}
                             </span>
                         }
                     </div>
 
-                    {/* Hidden below lg: the floating "+" button adds expenses there */}
-                    <div className="hidden lg:block w-max">
-                        <Button
-                            variant="primary"
-                            onClick={() => setAddModalOpen(true)}
-                        >
-                            <div className="flex items-center gap-2">
-                                <Plus size={16} strokeWidth={3} />
-                                Adicionar despesa
-                            </div>
-                        </Button>
-                    </div>
+                    {/* No add button here: the sidebar (lg+) and the floating "+" (phones) already add expenses. One main action per screen. */}
                 </div>
 
                 {
@@ -223,9 +212,18 @@ export default function Main() {
                                             <TrendingDown size={24} />
                                         </div>
 
-                                        <span className="text-lg font-[600]">{`Nenhum registro em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}</span>
+                                        <span className="text-lg font-[600] text-center">{`Nenhuma despesa em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}</span>
 
-                                        <span className="text-sm text-center w-full md:w-2/5">Nenhuma despesa foi encontrada no período selecionado. Navegue para outro mês usando o seletor na barra lateral, ou adicione uma nova despesa neste mês.</span>
+                                        <span className="text-sm text-center text-neutral-600">Adicione uma despesa ou troque o mês no topo.</span>
+
+                                        <div className="w-max">
+                                            <Button variant="primary" onClick={() => setAddModalOpen(true)}>
+                                                <div className="flex items-center gap-2">
+                                                    <Plus size={16} strokeWidth={3} />
+                                                    Adicionar despesa
+                                                </div>
+                                            </Button>
+                                        </div>
                                     </div>
                                 </CardSkeleton>
                             </div>

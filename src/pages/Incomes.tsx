@@ -134,7 +134,7 @@ export default function Main() {
                             <LoadingSkeleton className="h-4 w-64 rounded-lg my-1" />
                             : query.isError ? null :
                             <span className="text-sm/6 text-neutral-600">
-                                {`${incomes?.length} fonte(s) de entrada · ${formatMoney(String(incomesTotalCents))} esse mês`}
+                                {`${incomes?.length} ${incomes?.length === 1 ? "entrada" : "entradas"} neste mês · ${formatMoney(String(incomesTotalCents))}`}
                             </span>
                         }
                     </div>
@@ -189,14 +189,14 @@ export default function Main() {
 
                                             {/* {renderBadge(Number(data.expensesTotal[3]._sum.amount), Number(data.expensesTotal[2]._sum.amount), true)} */}
 
-                                            <MoreOptionButton onClick={(e) => handleMoreOptionsButton(e, income)} />
+                                            <MoreOptionButton label={`Mais opções para ${income.title}`} onClick={(e) => handleMoreOptionsButton(e, income)} />
                                         </div>
 
                                         <div className="flex flex-col justify-between items-start mt-4 mb-4">
-                                            <span className="text-md font-[600]">{income.title}</span>
+                                            <span className="text-base font-[600] break-words">{income.title}</span>
                                         </div>
 
-                                        <span className="text-green-600 font-[600] text-2xl">+{formatMoney(String(amountToCents(income.amount)))}</span>
+                                        <span className="text-green-700 font-[600] text-2xl whitespace-nowrap">+{formatMoney(String(amountToCents(income.amount)))}</span>
                                     </CardSkeleton>
                                 </div>
                             )
@@ -208,9 +208,13 @@ export default function Main() {
                                             <TrendingUp size={24} />
                                         </div>
 
-                                        <span className="text-lg font-[600]">{`Nenhum registro em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}</span>
+                                        <span className="text-lg font-[600] text-center">{`Nenhuma entrada em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}</span>
 
-                                        <span className="text-sm text-center w-full md:w-2/5">Nenhum entrada foi encontrada no período selecionado. Navegue para outro mês usando o seletor na barra lateral, ou adicione uma nova entrada para este mês.</span>
+                                        <span className="text-sm text-center text-neutral-600">Adicione uma entrada ou troque o mês no topo.</span>
+
+                                        <div className="w-max">
+                                            <Button variant="primary" onClick={() => setAddOrEditModalOpen(true)}>Adicionar entrada</Button>
+                                        </div>
                                     </div>
                                 </CardSkeleton>
                             </div>

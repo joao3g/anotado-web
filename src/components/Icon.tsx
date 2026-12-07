@@ -14,7 +14,8 @@ export function Icon() {
 
 export function CategoryIcon(props: { color: string }) {
     return (
-        <div className="flex items-center justify-center size-10 rounded-full" style={{ backgroundColor: `#${props.color}` }}>
+        // shrink-0: a long title next to it must not squash the circle into an oval
+        <div className="flex items-center justify-center size-10 shrink-0 rounded-full" style={{ backgroundColor: `#${props.color}` }}>
             <Tag size={18} color={getIconColor(props.color)} />
         </div>
     );
@@ -23,7 +24,7 @@ export function CategoryIcon(props: { color: string }) {
 // Same look as CategoryIcon, with a card icon. `color` is hex WITHOUT "#".
 export function CardIcon(props: { color: string }) {
     return (
-        <div className="flex items-center justify-center size-10 rounded-full" style={{ backgroundColor: `#${props.color}` }}>
+        <div className="flex items-center justify-center size-10 shrink-0 rounded-full" style={{ backgroundColor: `#${props.color}` }}>
             <CreditCard size={18} color={getIconColor(props.color)} />
         </div>
     );

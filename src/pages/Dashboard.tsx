@@ -16,6 +16,10 @@ import { BasicTable } from '../components/Table';
 import { useDate } from '../hooks/useDate';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import { useState } from 'react';
+import { AddOrEditExpenseModal } from '../components/modals/AddOrEditExpenseModal';
+import { AddOrEditIncomeModal } from '../components/modals/AddOrEditIncomeModal';
+import { queryClient } from '../Routes';
 import { expensesByMonthQuery, expensesSummarizedByMonthQuery } from '../queries/expenses';
 import { carryoverByMonthQuery, incomesByMonthQuery } from '../queries/incomes';
 
@@ -226,6 +230,16 @@ export default function Main() {
     const { addToast } = useToast();
 
     const { currentDate } = useDate();
+    // Opened from the empty month: the first expense or income of the month.
+    const [addModal, setAddModal] = useState<"expense" | "income">();
+
+    function handleAdded() {
+        setAddModal(undefined);
+        queryClient.invalidateQueries({ queryKey: ['expenses'] });
+        queryClient.invalidateQueries({ queryKey: ['expensesSummarized'] });
+        queryClient.invalidateQueries({ queryKey: ['incomes'] });
+        queryClient.invalidateQueries({ queryKey: ['carryover'] });
+    }
 
     const expensesSummarizedQuery = useQuery(expensesSummarizedByMonthQuery(currentDate));
     const expensesQueries = useQueries({
@@ -388,6 +402,9 @@ export default function Main() {
 
     return (
         <div className="flex flex-col items-center w-full">
+            {addModal === "expense" ? <AddOrEditExpenseModal onClose={() => setAddModal(undefined)} onSuccess={handleAdded} /> : null}
+            {addModal === "income" ? <AddOrEditIncomeModal onClose={() => setAddModal(undefined)} onSuccess={handleAdded} /> : null}
+
             <div className="w-full flex flex-col gap-3 md:flex-row md:justify-between md:items-end mb-4">
                 <div className="flex flex-col">
                     <span className="text-2xl md:text-3xl font-[600] flex flex-wrap">
@@ -440,7 +457,7 @@ export default function Main() {
                                         </div>
 
                                         <div className="flex flex-col justify-between items-start mt-6">
-                                            <span className="text-xs font-[300]">Entradas somadas</span>
+                                            <span className="text-sm text-neutral-600">Entradas</span>
                                             <span className="text-3xl font-[600]">{formatMoney(String(incomeTotalCents))}</span>
                                             {data.incomesTotalCents[1] !== 0 ? <span className="text-xs text-neutral-600 mt-1">{`Comparado a ${previousMonthName}`}</span> : null}
                                         </div>
@@ -458,7 +475,7 @@ export default function Main() {
                                         </div>
 
                                         <div className="flex flex-col justify-between items-start mt-6">
-                                            <span className="text-xs font-[300]">Despesas somadas</span>
+                                            <span className="text-sm text-neutral-600">Despesas</span>
                                             <span className="text-3xl font-[600]">{formatMoney(String(expenseTotalCents))}</span>
                                             {data.expensesTotalCents[1] !== 0 ? <span className="text-xs text-neutral-600 mt-1">{`Comparado a ${previousMonthName}`}</span> : null}
                                         </div>
@@ -474,7 +491,7 @@ export default function Main() {
                                         </div>
 
                                         <div className="flex flex-col justify-between items-start mt-6">
-                                            <span className="text-xs font-[300]">Balanço mensal</span>
+                                            <span className="text-sm text-neutral-600">Saldo do mês</span>
                                             {/* This month only. The carryover is shown apart, below. */}
                                             <span className="text-3xl font-[600]">{getBalance(incomeTotalCents, expenseTotalCents)}</span>
                                             <span className="text-xs text-neutral-600 mt-1">{getBalanceComparison()}</span>
@@ -560,9 +577,14 @@ export default function Main() {
                                             <CalendarOff size={24} />
                                         </div>
 
-                                        <span className="text-lg font-[600]">{`Nenhum registro em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}</span>
+                                        <span className="text-lg font-[600] text-center">{`Nada lançado em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}</span>
 
-                                        <span className="text-sm text-center w-full md:w-2/5">Nenhum entrada ou despesa foram encontradas no período selecionado. Navegue para outro mês usando o seletor na barra lateral, ou adicione uma nova entrada para começar a mapear.</span>
+                                        <span className="text-sm text-center text-neutral-600">Adicione uma despesa ou entrada, ou troque o mês no topo.</span>
+
+                                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-max">
+                                            <Button variant="primary" onClick={() => setAddModal("expense")}><span className="whitespace-nowrap">Adicionar despesa</span></Button>
+                                            <Button variant="secondary" onClick={() => setAddModal("income")}><span className="whitespace-nowrap">Adicionar entrada</span></Button>
+                                        </div>
                                     </div>
                                 </CardSkeleton>
                             </div>

@@ -345,7 +345,15 @@ function InviteCodeCard(props: { inviteCode: string, isAdmin: boolean }) {
     );
 }
 
-function DangerZoneCard() {
+// Leaving fails on the API for the last member and for the only admin: say why up front instead of after the confirm.
+// The API still checks it (source of truth); this only avoids a dead end.
+function DangerZoneCard(props: { family: Family }) {
+    const me = props.family.members.find(member => member.isMe);
+    const admins = props.family.members.filter(member => member.role === "ADMIN").length;
+    const blockedReason = props.family.members.length === 1 ? "Você é o único membro desta família."
+        : me?.role === "ADMIN" && admins === 1 ? "Você é o único admin. Torne outra pessoa admin antes de sair."
+        : null;
+
     const navigate = useNavigate();
     const authContext = useAuth();
     const { addToast } = useToast();
@@ -379,13 +387,14 @@ function DangerZoneCard() {
                 <div className="flex flex-col">
                     <span className="text-lg font-[600] text-red-600">Zona de perigo</span>
                     <span className="text-xs text-neutral-600">
-                        Ao sair, você perde o acesso às finanças desta família e é desconectado. O último membro não pode sair, e o único admin precisa tornar outra pessoa admin antes de sair.
+                        Ao sair, você perde o acesso às finanças desta família e é desconectado.
                     </span>
                 </div>
-                <div className="w-full sm:w-max">
-                    <Button variant="danger" type="button" onClick={() => setConfirmOpen(true)}>
+                <div className="flex flex-col gap-2 w-full sm:w-max">
+                    <Button variant="danger" type="button" onClick={() => setConfirmOpen(true)} disabled={blockedReason !== null}>
                         <span className="flex items-center justify-center gap-2"><LogOut size={16} />Sair da família</span>
                     </Button>
+                    {blockedReason ? <span className="text-xs text-neutral-600">{blockedReason}</span> : null}
                 </div>
             </div>
         </>
@@ -427,7 +436,7 @@ export default function FamilyTab() {
             <FamilyNameCard key={`${query.data.title}-${isAdmin}`} title={query.data.title} isAdmin={isAdmin} />
             <MembersCard family={query.data} isAdmin={isAdmin} />
             <InviteCodeCard inviteCode={query.data.inviteCode} isAdmin={isAdmin} />
-            <DangerZoneCard />
+            <DangerZoneCard family={query.data} />
         </div>
     );
 }

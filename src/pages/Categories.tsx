@@ -186,22 +186,22 @@ export default function Main() {
                         categories?.map((category, index) =>
                             <div key={`category-div-${index}`} className="col-span-1">
                                 <CardSkeleton>
-                                    <div className="flex justify-between items-center mb-6">
-                                        <div className="flex items-center gap-2">
+                                    <div className="flex justify-between items-center gap-2 mb-6">
+                                        <div className="flex items-center gap-2 min-w-0">
                                             <CategoryIcon color={category.color} />
 
-                                            <div className="flex flex-col">
-                                                <span className="text-md font-[600]">
+                                            <div className="flex flex-col min-w-0">
+                                                <span className="text-base font-[600] break-words">
                                                     {category.title}
                                                 </span>
-                                                {expensesFailed ? <span className="text-[11px]/3 text-neutral-600">— transações</span> : isLoadingExpenses ?
+                                                {expensesFailed ? <span className="text-[11px]/3 text-neutral-600">— despesas</span> : isLoadingExpenses ?
                                                     <LoadingSkeleton className="h-3 w-16 rounded-lg mt-1" />
                                                     :
                                                     <span className="text-[11px]/2 text-neutral-600">
-                                                        {expenses?.reduce((acc, expense) => {
-                                                            if (expense.category?.id === category.id) return acc + 1;
-                                                            return acc;
-                                                        }, 0)} transações
+                                                        {(() => {
+                                                            const count = expenses?.filter(expense => expense.category?.id === category.id).length ?? 0;
+                                                            return `${count} ${count === 1 ? "despesa" : "despesas"}`;
+                                                        })()}
                                                     </span>
                                                 }
                                             </div>
@@ -209,7 +209,7 @@ export default function Main() {
 
                                         {/* {renderBadge(Number(data.expensesTotal[3]._sum.amount), Number(data.expensesTotal[2]._sum.amount), true)} */}
 
-                                        <MoreOptionButton onClick={(e) => handleMoreOptionsButton(e, category)} />
+                                        <MoreOptionButton label={`Mais opções para ${category.title}`} onClick={(e) => handleMoreOptionsButton(e, category)} />
                                     </div>
 
                                     {expensesFailed ? <span className="font-[600] text-2xl text-neutral-400" aria-label="Valor indisponível">—</span> : isLoadingExpenses ?

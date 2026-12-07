@@ -17,7 +17,12 @@ import { PaymentMethodBadge } from '../components/PaymentMethodBadge';
 type Filter = "ACTIVE" | "ENDED";
 
 // Dates come as UTC midnight ("2026-12-04T00:00:00.000Z"). Show them in UTC so Brazil (UTC-3) never sees the day before.
-const formatDate = (isoDate: string) => new Date(isoDate).toLocaleDateString("pt-BR", { timeZone: "UTC" });
+// Same short format as the other lists ("5 de dez."); the year only when it is not this year ("5 de jan. de 2027").
+const formatDate = (isoDate: string) => {
+    const date = new Date(isoDate);
+    const sameYear = date.getUTCFullYear() === new Date().getFullYear();
+    return date.toLocaleDateString("pt-BR", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "UTC" });
+};
 
 const STATUS_BADGE = {
     ACTIVE: { label: "Ativa", variant: "success" },
@@ -46,7 +51,7 @@ function RecurrencesSkeleton() {
                         ))}
 
                         <LoadingSkeleton className="xl:hidden h-4 w-20 rounded-lg" />
-                        <div className="hidden xl:block w-16" />
+                        <div className="hidden xl:block w-24" />
                     </div>
                 ))}
             </div>
@@ -199,19 +204,21 @@ export default function Main() {
 
                                 {visible.length ?
                                     <div className="flex flex-col">
-                                        <div className="hidden xl:flex justify-between items-center py-3 px-6 gap-6 border-b-1 border-slate-200 text-xs font-[600] text-neutral-500">
-                                            <span className="flex-2">DESCRIÇÃO</span>
-                                            <span className="flex-1">CATEGORIA</span>
-                                            <span className="flex-1">PAGAMENTO</span>
-                                            <span className="flex-1">PARCELA</span>
-                                            <span className="flex-1">PROGRESSO</span>
-                                            <span className="flex-1">PRÓXIMO VENC.</span>
-                                            <span className="flex-1">RESTANTE</span>
-                                            <span className="w-16" />
+                                        <div className="hidden xl:flex justify-between items-center py-3 px-6 gap-6 border-b-1 border-slate-200 text-sm text-neutral-600">
+                                            <span className="flex-2">Descrição</span>
+                                            <span className="flex-1">Categoria</span>
+                                            <span className="flex-1">Pagamento</span>
+                                            <span className="flex-1">Parcela</span>
+                                            <span className="flex-1">Progresso</span>
+                                            <span className="flex-1">Próximo venc.</span>
+                                            <span className="flex-1">Restante</span>
+                                            <span className="w-24" />
                                         </div>
 
                                         {visible.map(recurrence => {
                                             const status = STATUS_BADGE[recurrence.status];
+                                            // In the "Ativas" tab every row is active: the badge only matters for ended or canceled ones.
+                                            const statusBadge = recurrence.status === "ACTIVE" ? null : <Badge variant={status.variant}>{status.label}</Badge>;
                                             const categoryColor = `#${recurrence.category?.color ?? UNCATEGORIZED_COLOR}`;
                                             const categoryTitle = recurrence.category?.title ?? UNCATEGORIZED_TITLE;
                                             const amountText = `-${formatMoney(recurrence.amount)}`;
@@ -222,8 +229,10 @@ export default function Main() {
                                             const actions = recurrence.status === "ACTIVE" ?
                                                 <>
                                                     <button
+                                                        type="button"
                                                         title="Editar"
-                                                        className="flex justify-center items-center size-8 rounded-full text-neutral-600 hover:bg-slate-200/40 cursor-pointer"
+                                                        aria-label={`Editar ${recurrence.title}`}
+                                                        className="flex justify-center items-center size-11 rounded-full text-neutral-600 hover:bg-slate-200/40 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand"
                                                         onClick={() => {
                                                             setSelectedRecurrence(recurrence);
                                                             setAddModalOpen(true);
@@ -232,8 +241,10 @@ export default function Main() {
                                                         <Pencil size={16} />
                                                     </button>
                                                     <button
+                                                        type="button"
                                                         title="Cancelar recorrência"
-                                                        className="flex justify-center items-center size-8 rounded-full text-red-500 hover:bg-red-100/50 cursor-pointer"
+                                                        aria-label={`Cancelar recorrência ${recurrence.title}`}
+                                                        className="flex justify-center items-center size-11 rounded-full text-red-600 hover:bg-red-100/50 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand"
                                                         onClick={() => {
                                                             setSelectedRecurrence(recurrence);
                                                             setCancelModalOpen(true);
@@ -254,7 +265,7 @@ export default function Main() {
                                                         <div className="flex flex-col gap-1.5 min-w-0">
                                                             <div className="flex flex-wrap items-center gap-2">
                                                                 <span className="text-base font-[600] break-words">{recurrence.title}</span>
-                                                                <Badge variant={status.variant}>{status.label}</Badge>
+                                                                {statusBadge}
                                                             </div>
                                                             <span className="text-[11px] text-neutral-600">{subtitle}</span>
 
@@ -279,7 +290,7 @@ export default function Main() {
                                                         </div>
 
                                                         <div className="flex flex-col items-end gap-1 shrink-0">
-                                                            <span className="font-semibold text-sm text-red-500 whitespace-nowrap">{amountText}</span>
+                                                            <span className="font-semibold text-sm text-red-600 whitespace-nowrap">{amountText}</span>
                                                             <div className="flex gap-1">{actions}</div>
                                                         </div>
                                                     </div>
@@ -288,8 +299,8 @@ export default function Main() {
                                                     <div className="hidden xl:flex justify-between w-full items-center gap-6">
                                                         <div className="flex flex-col flex-2">
                                                             <div className="flex items-center gap-2">
-                                                                <span className="text-lg font-[600]">{recurrence.title}</span>
-                                                                <Badge variant={status.variant}>{status.label}</Badge>
+                                                                <span className="text-base font-[600] break-words">{recurrence.title}</span>
+                                                                {statusBadge}
                                                             </div>
                                                             <span className="text-[11px] text-neutral-600">
                                                                 {subtitle}
@@ -306,7 +317,7 @@ export default function Main() {
                                                         </div>
 
                                                         <div className="flex-1">
-                                                            <span className="font-semibold text-sm text-red-500">
+                                                            <span className="font-semibold text-sm text-red-600 whitespace-nowrap">
                                                                 {amountText}
                                                             </span>
                                                         </div>
@@ -314,24 +325,24 @@ export default function Main() {
                                                         <div className="flex-1">
                                                             <span className="text-neutral-600 text-sm">
                                                                 {recurrence.totalInstallments === null ?
-                                                                    <span className="flex items-center gap-1"><Repeat size={14} /> Sem fim</span>
+                                                                    <span className="flex items-center gap-1 whitespace-nowrap"><Repeat size={14} /> Sem fim</span>
                                                                     : `${recurrence.pastCount} de ${recurrence.totalInstallments} vencidas`}
                                                             </span>
                                                         </div>
 
                                                         <div className="flex-1">
-                                                            <span className="text-neutral-600 text-sm">
+                                                            <span className="text-neutral-600 text-sm whitespace-nowrap">
                                                                 {nextDueText}
                                                             </span>
                                                         </div>
 
                                                         <div className="flex-1">
-                                                            <span className="text-neutral-600 text-sm">
+                                                            <span className="text-neutral-600 text-sm whitespace-nowrap">
                                                                 {remainingText}
                                                             </span>
                                                         </div>
 
-                                                        <div className="flex w-16 justify-end gap-1">
+                                                        <div className="flex w-24 justify-end gap-1">
                                                             {actions}
                                                         </div>
                                                     </div>
@@ -351,7 +362,7 @@ export default function Main() {
 
                                         <span className="text-sm text-center w-full md:w-2/5">
                                             {filter === "ACTIVE" ?
-                                                "Cadastre compras parceladas, aluguel ou assinaturas uma vez só. Cada parcela aparece em Saídas no mês do vencimento."
+                                                "Cadastre compras parceladas, aluguel ou assinaturas uma vez só. Cada parcela aparece em Despesas no mês do vencimento."
                                                 : "Recorrências que terminaram ou foram canceladas aparecem aqui."}
                                         </span>
                                     </div>

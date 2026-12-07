@@ -19,6 +19,7 @@ type CustomPieChartProps = {
 export function CustomPieChart(props: CustomPieChartProps) {
     props.data.sort((a, b) => b.value - a.value);
 
+    // Layout: justify-start, so in a tall grid cell the legend stays right under the donut (no big gap between them).
     const total = props.data.reduce((acc, data) => acc + data.value, 0);
 
     // pt-BR format: "12,50%".
@@ -28,7 +29,7 @@ export function CustomPieChart(props: CustomPieChartProps) {
     }
 
     return (
-        <div className="flex flex-col gap-4 items-center w-full h-full justify-between">
+        <div className="flex flex-col gap-4 items-center w-full h-full justify-start">
             <div className="flex flex-col items-center gap-4 w-full">
                 {props.caption ?
                     <div className="flex justify-between w-full">

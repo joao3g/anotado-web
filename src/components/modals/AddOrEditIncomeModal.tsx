@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { Input } from "../Input";
 import { Button } from "../Button";
-import { X } from "lucide-react";
+import { Modal } from "./Modal";
 import { useToast } from "../../hooks/useToast";
 import type { Income } from "../../api/types/income";
 import { createIncome, updateIncome } from "../../api/services/income.service";
 import { amountToCents, centsToAmountString, formatMoney, inputToCents } from "../../utils";
 
 type AddOrEditIncomeModalProps = {
-    onClose: React.MouseEventHandler
-    onSuccess: React.MouseEventHandler
+    onClose: () => void
+    onSuccess: () => void
     data?: Income
 }
 
@@ -27,7 +27,8 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
 
     const { addToast } = useToast();
 
-    async function insertOrUpdateIncome(e: React.MouseEvent) {
+    async function insertOrUpdateIncome(event: React.FormEvent) {
+        event.preventDefault(); // A <form>: no page reload
         if (saving) return;
         setSaving(true);
 
@@ -48,7 +49,7 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
                 addToast("Entrada criada com sucesso!", "info");
             }
 
-            props.onSuccess(e);
+            props.onSuccess();
         } catch {
             if (props.data) addToast("Erro ao editar entrada!", "error");
             else addToast("Erro ao inserir entrada!", "error");
@@ -58,66 +59,49 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
     }
 
     return (
-        <div className="fixed inset-0 z-900 bg-black/60 flex items-center justify-center" onClick={props.onClose}>
-            <div className="flex flex-col gap-4 bg-white p-6 rounded-2xl w-[calc(100%-2rem)] max-w-xl max-h-[90dvh] overflow-y-auto" onClick={(event) => event.stopPropagation()}>
-                <div className="flex flex-row justify-between">
-                    <div className="flex flex-col">
-                        <span className="text-xl font-[600]">
-                            { props.data ? "Editar entrada" : "Nova entrada" }
-                        </span>
-                        <span className="text-xs text-neutral-600">
-                            Descubra de onde seu dinheiro vem — Salários, trabalhos autônomos, dividendos e mais.
-                        </span>
-                    </div>
-                    <X
-                        onClick={props.onClose}
-                        className="cursor-pointer"
-                    />
-                </div>
+        <Modal title={props.data ? "Editar entrada" : "Nova entrada"} description="Descubra de onde seu dinheiro vem — Salários, trabalhos autônomos, dividendos e mais." onClose={props.onClose} onSubmit={insertOrUpdateIncome}>
+            <Input
+                type="text"
+                label="Descrição"
+                value={title}
+                onChange={(e) => { setTitle(e.target.value); }}
+                placeholder="Ex.: Salário"
+            />
 
+            <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
                 <Input
                     type="text"
-                    label="Descrição"
-                    value={title}
-                    onChange={(e) => { setTitle(e.target.value); }}
-                    placeholder="Ex.: Salário"
+                    label="Valor (R$)"
+                    inputMode="numeric"
+                    value={formatMoney(String(amountCents))}
+                    onChange={(e) => { setAmountCents(inputToCents(e.target.value)); }}
                 />
 
-                <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
-                    <Input
-                        type="text"
-                        label="Valor (R$)"
-                        inputMode="numeric"
-                        value={formatMoney(String(amountCents))}
-                        onChange={(e) => { setAmountCents(inputToCents(e.target.value)); }}
-                    />
+                <Input
+                    type="date"
+                    label="Data"
+                    value={date}
+                    onChange={(e) => { setDate(e.target.value) }}
+                />
+            </div>
 
-                    <Input
-                        type="date"
-                        label="Data"
-                        value={date}
-                        onChange={(e) => { setDate(e.target.value) }}
-                    />
+            <div className="flex flex-row justify-end gap-x-3 mt-2">
+                <div>
+                    <Button
+                        variant="secondary"
+                        type="button"
+                        onClick={props.onClose}
+                    >Cancelar</Button>
                 </div>
 
-                <div className="flex flex-row justify-end gap-x-3 mt-2">
-                    <div>
-                        <Button
-                            variant="secondary"
-                            onClick={props.onClose}
-                        >Cancelar</Button>
-                    </div>
-
-                    <div>
-                        <Button
-                            variant="primary"
-                            onClick={(e) => insertOrUpdateIncome(e)}
-                            disabled={saving}
-                        >{ saving ? "Salvando..." : props.data ? "Editar entrada" : "Cadastrar entrada" }</Button>
-                    </div>
-                    {/* <Button>Cadastrar</Button> */}
+                <div>
+                    <Button
+                        variant="primary"
+                        type="submit"
+                        disabled={saving}
+                    >{ saving ? "Salvando..." : props.data ? "Editar entrada" : "Cadastrar entrada" }</Button>
                 </div>
             </div>
-        </div>
+        </Modal>
     );
 }
