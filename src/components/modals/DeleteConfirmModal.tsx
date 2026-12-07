@@ -1,48 +1,40 @@
-import { TriangleAlert, X } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { Button } from "../Button";
+import { Modal } from "./Modal";
 
 type ConfirmActionProps = {
     title: string
     description: string
-    onDelete: React.MouseEventHandler
-    onClose: React.MouseEventHandler
+    onDelete: () => void
+    onClose: () => void
     confirmLabel?: string // Red button text. Default "Deletar".
 }
 
+// Nothing typed here, so a tap outside may close it (same as "Cancelar").
+// Focus starts on the dialog itself, never on the red button: Enter by mistake does not delete.
 export default function Main(props: ConfirmActionProps) {
     return (
-        <div className="fixed inset-0 z-900 bg-black/60 flex items-center justify-center" onClick={props.onClose}>
-            <div className="flex flex-col bg-white p-6 rounded-2xl w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto" onClick={(event) => event.stopPropagation()}>
-                <div className="flex flex-row justify-between">
-                    <div className="flex justify-center items-center size-12 rounded-full bg-red-100/50 text-red-500">
-                        <TriangleAlert size={20} />
-                    </div>
-                    <X
-                        onClick={props.onClose}
-                        className="cursor-pointer"
-                    />
+        <Modal
+            size="md"
+            closeOnBackdrop
+            icon={
+                <div className="flex justify-center items-center size-12 rounded-full bg-red-100/50 text-red-600">
+                    <TriangleAlert size={20} />
+                </div>
+            }
+            title={props.title}
+            description={props.description}
+            onClose={props.onClose}
+        >
+            <div className="flex flex-row justify-end gap-x-3">
+                <div>
+                    <Button variant="secondary" type="button" onClick={props.onClose}>Cancelar</Button>
                 </div>
 
-                <h1 className="text-lg font-[600] mt-4">{props.title}</h1>
-
-                <span className="w-full text-justify text-sm text-neutral-600">{props.description}</span>
-
-                <div className="flex flex-row justify-end gap-x-3 mt-4">
-                    <div>
-                        <Button
-                            variant="secondary"
-                            onClick={props.onClose}
-                        >Cancelar</Button>
-                    </div>
-
-                    <div>
-                        <Button
-                            variant="danger"
-                            onClick={props.onDelete}
-                        >{props.confirmLabel ?? "Deletar"}</Button>
-                    </div>
+                <div>
+                    <Button variant="danger" type="button" onClick={props.onDelete}>{props.confirmLabel ?? "Deletar"}</Button>
                 </div>
             </div>
-        </div>
+        </Modal>
     );
 }

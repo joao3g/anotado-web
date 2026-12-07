@@ -3,6 +3,7 @@ import { useState } from "react"
 import { amountToCents, formatMoney, getOptionsPopupPosition, UNCATEGORIZED_COLOR, UNCATEGORIZED_TITLE } from "../utils"
 import { MoreOptionButton } from "./Input"
 import type { Expense } from "../api/types/expense"
+import { cardLabel } from "../api/types/card"
 import { PaymentMethodBadge } from "./PaymentMethodBadge"
 import { Badge } from "./Badge"
 
@@ -68,7 +69,7 @@ export function BasicTable(props: BasicTableProps) {
                                             </div>
                                         </div>
 
-                                        <span className="text-red-500 font-semibold text-sm whitespace-nowrap shrink-0">-{formatMoney(String(entry.valueCents))}</span>
+                                        <span className="text-red-600 font-semibold text-sm whitespace-nowrap shrink-0">-{formatMoney(String(entry.valueCents))}</span>
                                     </div>
                                 }
                             </div>
@@ -166,6 +167,8 @@ export function ExpensesTable(props: ExpensesTableProps) {
                 const formatDay = (date: string, month: "long" | "short") =>
                     (new Date(date)).toLocaleDateString("pt-BR", { day: "numeric", month, timeZone: "UTC" });
                 const hasOptions = Boolean(props.onEditClick || props.onDeleteClick);
+                // Debit and voucher are due on the purchase day: repeating the date hides the rows where it differs (credit).
+                const sameDay = expense.transactionDate.slice(0, 10) === expense.dueDate.slice(0, 10);
 
                 const recurrenceBadge = expense.recurrenceId ?
                     <Badge variant="default">
@@ -205,15 +208,15 @@ export function ExpensesTable(props: ExpensesTableProps) {
                                 </div>
 
                                 <span className="text-xs text-neutral-600">
-                                    {`Data ${formatDay(expense.transactionDate, "short")} · Venc. ${formatDay(expense.dueDate, "short")}`}
+                                    {sameDay ? `Data ${formatDay(expense.transactionDate, "short")}` : `Data ${formatDay(expense.transactionDate, "short")} · Venc. ${formatDay(expense.dueDate, "short")}`}
                                 </span>
                             </div>
 
                             <div className="flex flex-col items-end gap-1 shrink-0">
-                                <span className="font-semibold text-sm text-red-500 whitespace-nowrap">
+                                <span className="font-semibold text-sm text-red-600 whitespace-nowrap">
                                     {amountText}
                                 </span>
-                                {hasOptions ? <MoreOptionButton onClick={(e) => handleMoreOptionsButton(e, expense)} /> : null}
+                                {hasOptions ? <MoreOptionButton label={`Mais opções para ${expense.title}`} onClick={(e) => handleMoreOptionsButton(e, expense)} /> : null}
                             </div>
                         </div>
 
@@ -221,7 +224,7 @@ export function ExpensesTable(props: ExpensesTableProps) {
                         <div className="hidden xl:flex justify-between w-full items-center gap-6">
                             <div className="flex flex-col flex-2">
                                 <div className="flex items-center gap-2">
-                                    <span className="text-lg font-[600]">
+                                    <span className="text-base font-[600] break-words">
                                         {expense.title}
                                     </span>
                                     {recurrenceBadge}
@@ -238,29 +241,30 @@ export function ExpensesTable(props: ExpensesTableProps) {
                                 </span>
                             </div>
 
-                            <div className="flex-1">
+                            <div className="flex flex-col items-start gap-1 flex-1 min-w-0">
                                 <PaymentMethodBadge paymentMethod={expense.paymentMethod} card={expense.card} />
+                                {expense.card ? <span className="text-[11px] text-neutral-600 break-words max-w-full">{cardLabel(expense.card)}</span> : null}
                             </div>
 
                             <div className="flex-1">
-                                <span className="text-neutral-600 text-sm">
-                                    {formatDay(expense.transactionDate, "long")}
+                                <span className="text-neutral-600 text-sm whitespace-nowrap">
+                                    {formatDay(expense.transactionDate, "short")}
                                 </span>
                             </div>
 
                             <div className="flex-1">
-                                <span className="text-neutral-600 text-sm">
-                                    {formatDay(expense.dueDate, "long")}
-                                </span>
+                                {sameDay ?
+                                    <span className="text-neutral-400 text-sm" aria-label="Mesmo dia da compra" title="Mesmo dia da compra">—</span>
+                                    : <span className="text-ink text-sm font-[500] whitespace-nowrap">{formatDay(expense.dueDate, "short")}</span>}
                             </div>
 
                             <div className="flex flex-1">
-                                <span className="font-semibold text-sm text-red-500">
+                                <span className="font-semibold text-sm text-red-600 whitespace-nowrap">
                                     {amountText}
                                 </span>
                             </div>
 
-                            {hasOptions ? <MoreOptionButton onClick={(e) => handleMoreOptionsButton(e, expense)} /> : null}
+                            {hasOptions ? <MoreOptionButton label={`Mais opções para ${expense.title}`} onClick={(e) => handleMoreOptionsButton(e, expense)} /> : null}
                         </div>
                     </div>
                 )

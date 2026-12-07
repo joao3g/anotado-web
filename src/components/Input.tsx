@@ -5,12 +5,17 @@ interface CustomInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
     label: string;
 }
 
-export function Input(props: CustomInputProps) {
+// The label is linked to the field (htmlFor/id), so tapping it focuses the field and screen readers read it.
+export function Input({ label, ...props }: CustomInputProps) {
+    const generatedId = useId();
+    const id = props.id ?? generatedId;
+
     return (
         <div className="flex flex-col gap-y-1 flex-1 w-full">
-            <label className="text-sm font-[500]">{props.label}</label>
+            <label htmlFor={id} className="text-sm font-[500]">{label}</label>
             <input
                 {...props}
+                id={id}
                 className="px-4 py-2 bg-white rounded-full shadow-black-100 shadow-sm/10 text-base md:text-sm focus:outline-1 focus:outline-brand"
             />
         </div>
@@ -50,16 +55,21 @@ export function PasswordInput({ label, ...props }: Omit<CustomInputProps, "type"
 
 type MoreOptionButtonProps = {
     onClick: React.MouseEventHandler
+    label?: string // Screen reader text, e.g. "Mais opções para Aluguel"
 }
 
+// A real button (keyboard, focus ring) with a 44px touch target.
 export function MoreOptionButton(props: MoreOptionButtonProps) {
     return (
-        <div
-            className="flex justify-center items-center size-8 rounded-full hover:bg-slate-200/40 hover:cursor-pointer"
+        <button
+            type="button"
+            aria-label={props.label ?? "Mais opções"}
+            aria-haspopup="menu"
+            className="flex justify-center items-center size-11 shrink-0 rounded-full hover:bg-slate-200/40 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand"
             onClick={props.onClick}
         >
             <Ellipsis size={16} className="text-ink" fill="currentColor" />
-        </div>
+        </button>
     );
 }
 
@@ -87,16 +97,19 @@ type SelectCardProps = {
     onClick: () => void
 }
 
+// A real button with aria-pressed, so keyboard and screen reader users can pick it.
 export function SelectCard(props: SelectCardProps) {
     return (
-        <div 
-            className={`p-3 sm:p-4 rounded-3xl flex flex-col border-1 w-full ${props.selected ? "border-brand bg-brand/5 shadow-md" : "border-slate-200 hover:bg-brand/5 hover:border-brand/50 hover:cursor-pointer"}`}
+        <button
+            type="button"
+            aria-pressed={Boolean(props.selected)}
+            className={`p-3 sm:p-4 rounded-3xl flex flex-col items-start text-left border-1 w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${props.selected ? "border-brand bg-brand/5 shadow-md" : "border-slate-200 hover:bg-brand/5 hover:border-brand/50"}`}
             onClick={() => props.onClick()}
         >
             <div className="mb-2 text-neutral-600">{props.icon}</div>
             <span className="text-sm font-semibold">{props.title}</span>
             <span className="hidden sm:block text-[11px] text-neutral-600">{props.description}</span>
-        </div>
+        </button>
     );
 }
 
@@ -105,12 +118,16 @@ interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
     options?: { value: string, title: string, selected?: boolean }[]
 }
 
-export function Select(props: SelectProps) {
+export function Select({ label, ...props }: SelectProps) {
+    const generatedId = useId();
+    const id = props.id ?? generatedId;
+
     return (
         <div className="relative flex flex-col gap-y-1 flex-1">
-            <label className="text-sm font-[500]">{props.label}</label>
+            <label htmlFor={id} className="text-sm font-[500]">{label}</label>
             <select
                 {...props}
+                id={id}
                 className="px-4 py-2 pr-10 bg-white appearance-none rounded-full shadow-black-100 shadow-sm/10 text-base md:text-sm focus:outline-1 focus:outline-brand cursor-pointer"
                 defaultValue="blank"
             >
@@ -142,7 +159,7 @@ export function Slider(props: SliderProps) {
 
             <div className="
                 relative w-11 h-6 bg-gray-200 rounded-full transition-colors duration-300 peer-checked:bg-brand
-                after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:size-5 after:trasition-transform after:duration-300 peer-checked:after:translate-x-full
+                after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:size-5 after:transition-transform after:duration-300 peer-checked:after:translate-x-full
             "/>
         </label>
     );

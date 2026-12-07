@@ -4,7 +4,7 @@ import { useLoaderData } from "react-router";
 import { isAxiosError } from 'axios';
 import { MoreOptionButton } from '../components/Input';
 import { Button } from '../components/Button';
-import { Edit, FileSearch, Plus, Trash } from 'lucide-react';
+import { CreditCard, Edit, FileSearch, Plus, Trash } from 'lucide-react';
 import DeleteModal from '../components/modals/DeleteConfirmModal';
 import { useToast } from '../hooks/useToast';
 import { amountToCents, formatMoney, getOptionsPopupPosition } from '../utils';
@@ -87,12 +87,12 @@ export default function Main() {
         }
     }
 
-    async function handleAddOrEdit(_e: React.MouseEvent, recalculatedExpenses: number) {
+    async function handleAddOrEdit(recalculatedExpenses: number) {
         setSelectedCard(undefined);
         setAddOrEditModalOpen(false);
         queryClient.refetchQueries({ queryKey: cardsQuery().queryKey });
 
-        // Invoice dates moved: refresh Saídas, Dashboard and Recorrências in every month.
+        // Invoice dates moved: refresh Despesas, Dashboard and Recorrências in every month.
         if (recalculatedExpenses > 0) await invalidateAfterRecurrenceChange();
     }
 
@@ -211,9 +211,20 @@ export default function Main() {
                 </div>
 
                 {cards?.length === 0 ?
-                    <span className="text-sm text-neutral-600 mt-8">
-                        Nenhum cartão cadastrado. Cadastre um cartão para registrar despesas no crédito.
-                    </span>
+                    <div className="w-full">
+                        <CardSkeleton>
+                            <div className="flex flex-col gap-4 justify-center items-center py-12">
+                                <div className="flex items-center justify-center size-16 bg-neutral-100/60 rounded-full text-neutral-500">
+                                    <CreditCard size={24} />
+                                </div>
+                                <span className="text-lg font-[600] text-center">Nenhum cartão cadastrado</span>
+                                <span className="text-sm text-center text-neutral-600">Cadastre um cartão para registrar compras no crédito.</span>
+                                <div className="w-max">
+                                    <Button variant="primary" onClick={() => setAddOrEditModalOpen(true)}>Cadastrar cartão</Button>
+                                </div>
+                            </div>
+                        </CardSkeleton>
+                    </div>
                     : null}
 
                 {expensesFailed ?
@@ -226,7 +237,7 @@ export default function Main() {
                     : null}
 
                 <div
-                    className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 w-full"
+                    className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4 md:gap-6 w-full"
                 >
                     {
                         cards?.map(card => {
@@ -235,28 +246,28 @@ export default function Main() {
                             return (
                                 <div key={`card-div-${card.id}`} className="col-span-1">
                                     <CardSkeleton>
-                                        <div className="flex justify-between items-center mb-6">
-                                            <div className="flex items-center gap-2">
+                                        <div className="flex justify-between items-center gap-2 mb-6">
+                                            <div className="flex items-center gap-2 min-w-0">
                                                 <CardIcon color={card.color} />
 
-                                                <div className="flex flex-col">
-                                                    <span className="text-md font-[600]">
+                                                <div className="flex flex-col min-w-0">
+                                                    <span className="text-base font-[600] break-words">
                                                         {card.title}
                                                     </span>
                                                     <span className="text-[11px]/3 text-neutral-600">
                                                         {card.lastFourDigits ? `•••• ${card.lastFourDigits} · ` : null}Fecha dia {card.closingDay} · vence dia {card.dueDay}
                                                     </span>
-                                                    {expensesFailed ? <span className="text-[11px]/3 text-neutral-600">— transações</span> : isLoadingExpenses ?
+                                                    {expensesFailed ? <span className="text-[11px]/3 text-neutral-600">— compras</span> : isLoadingExpenses ?
                                                         <LoadingSkeleton className="h-3 w-16 rounded-lg mt-1" />
                                                         :
                                                         <span className="text-[11px]/3 text-neutral-600">
-                                                            {invoice.count} transações
+                                                            {invoice.count} {invoice.count === 1 ? "compra" : "compras"}
                                                         </span>
                                                     }
                                                 </div>
                                             </div>
 
-                                            <MoreOptionButton onClick={(e) => handleMoreOptionsButton(e, card)} />
+                                            <MoreOptionButton label={`Mais opções para ${card.title}`} onClick={(e) => handleMoreOptionsButton(e, card)} />
                                         </div>
 
                                         {expensesFailed ? <span className="font-[600] text-2xl text-neutral-400" aria-label="Valor indisponível">—</span> : isLoadingExpenses ?

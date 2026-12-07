@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { isAxiosError } from 'axios';
 import { Button } from '../components/Button';
 import { Input, PasswordInput } from '../components/Input';
 import * as authService from '../api/services/auth.service';
@@ -19,12 +20,18 @@ function Main() {
     const [login, setLogin] = useState("");
     const [password, setPassword] = useState("");
     const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null); // Set when login answered "confirm your email"
+    const [loggingIn, setLoggingIn] = useState(false); // Disables the button: no double request
 
     const authContext = useAuth();
     const { addToast } = useToast();
 
-    async function handleLogin() {
+    async function handleLogin(event: React.FormEvent) {
+        event.preventDefault();
+        if (loggingIn) return;
+        if (!login.trim() || !password) return addToast("Preencha o usuário e a senha.", "error");
+
         setUnverifiedEmail(null);
+        setLoggingIn(true);
         try {
             const result = await authService.login(login, password);
 
@@ -35,14 +42,18 @@ function Main() {
             const notVerified = authService.getEmailNotVerified(error);
             if (notVerified) return setUnverifiedEmail(notVerified.email);
 
-            addToast("Login e/ou senha incorretos!", "error");
+            // No answer at all = connection problem, not a wrong password. The message stays generic about which field is wrong.
+            if (isAxiosError(error) && !error.response) addToast("Não foi possível entrar. Verifique sua conexão e tente de novo.", "error");
+            else addToast("Usuário ou senha incorretos.", "error");
+        } finally {
+            setLoggingIn(false);
         }
     }
 
     return (
         <div className="flex justify-center items-center min-h-screen bg-slate-50">
             <div className="flex flex-1 justify-center">
-                <div className="flex flex-col justify-center w-full max-w-100 px-4 items-center gap-y-5">
+                <form className="flex flex-col justify-center w-full max-w-100 px-4 items-center gap-y-5" onSubmit={handleLogin} noValidate>
                     <div className="flex w-full items-center gap-3 mb-6">
                         <Icon />
                         <span className="font-[600] text-md">Anotado</span>
@@ -55,10 +66,13 @@ function Main() {
 
                     <Input
                         type="text"
-                        label="Login"
+                        label="Usuário"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         value={login}
                         onChange={(e) => setLogin(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" ? handleLogin() : null}
                     />
 
                     <div className="flex flex-col w-full gap-y-1">
@@ -67,9 +81,8 @@ function Main() {
                             autoComplete="current-password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            onKeyDown={(e) => e.key === "Enter" ? handleLogin() : null}
                         />
-                        <span className="self-end text-brand font-bold text-xs cursor-pointer" onClick={() => navigate("/forgot-password")}>Esqueceu a senha?</span>
+                        <button type="button" className="self-end text-brand font-bold text-xs cursor-pointer hover:underline" onClick={() => navigate("/forgot-password")}>Esqueceu a senha?</button>
                     </div>
 
                     {unverifiedEmail !== null ?
@@ -87,14 +100,15 @@ function Main() {
                     <div className="flex flex-row gap-x-3 flex-1 w-full">
                         <Button
                             variant="primary"
-                            onClick={handleLogin}
+                            type="submit"
+                            disabled={loggingIn}
                         >
-                            Login
+                            {loggingIn ? "Entrando..." : "Entrar"}
                         </Button>
                     </div>
 
-                    <span className="text-neutral-600 text-xs">Ainda não tem conta? <span className="text-brand font-bold cursor-pointer" onClick={() => navigate("/register")}>Criar conta</span></span>
-                </div>
+                    <span className="text-neutral-600 text-xs">Ainda não tem conta? <button type="button" className="text-brand font-bold cursor-pointer hover:underline" onClick={() => navigate("/register")}>Criar conta</button></span>
+                </form>
             </div>
             <div className="hidden lg:flex flex-1 justify-center bg-radial-[at_0%_90%] from-transparent from-10% via-brand/12 to-transparent to-90% h-screen">
                 <div className="flex flex-col justify-center w-120 items-center gap-y-5">
