@@ -14,7 +14,7 @@ import { LoadError } from '../components/LoadError';
 import { ExpensesTable } from '../components/Table';
 import { useDate } from '../hooks/useDate';
 import { useQuery } from '@tanstack/react-query';
-import { expensesByMonthQuery } from '../queries/expenses';
+import { expensesByMonthQuery, invalidateAfterExpenseChange } from '../queries/expenses';
 import { queryClient } from '../Routes';
 
 // Same layout as the real table: search bar + badges, then rows with the same columns
@@ -97,7 +97,8 @@ export default function Main() {
     function handleAddOrEdit() {
         setSelectedExpense(undefined);
         setAddModalOpen(false);
-        queryClient.refetchQueries({ queryKey: expensesByMonthQuery(currentDate).queryKey });
+        // Every month, not only this one: a Crédito expense often lands in another month.
+        invalidateAfterExpenseChange();
     }
 
     async function deleteSelectedExpense() {
@@ -108,6 +109,7 @@ export default function Main() {
 
             queryClient.setQueryData(expensesByMonthQuery(currentDate).queryKey, (oldValue: Expense[]) =>
                 oldValue.filter(expense => expense.id !== selectedExpense?.id));
+            invalidateAfterExpenseChange(); // Dashboard charts and later months' carryover
 
             setSelectedExpense(undefined);
             setDeleteModalOpen(false);

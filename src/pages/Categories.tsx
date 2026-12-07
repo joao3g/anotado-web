@@ -19,6 +19,9 @@ import { queryClient } from '../Routes';
 import { expensesByMonthQuery } from '../queries/expenses';
 import { invalidateAfterRecurrenceChange } from '../queries/recurrences';
 
+// Map key for expenses without a category. Not a real id, so it can't clash with one.
+const UNCATEGORIZED = "uncategorized";
+
 export default function Main() {
     const data = useLoaderData<{
         categories: Category[]
@@ -50,6 +53,42 @@ export default function Main() {
     const isLoadingExpenses = queries[0].isPending;
     // Failed: the totals are unknown. Showing R$ 0,00 would be a wrong number.
     const expensesFailed = queries[0].isError;
+
+    // Each category's count and total, worked out once in integer cents (never by adding Number(amount)).
+    // Expenses without a category go to "Sem categoria", so the page adds up to the same total as the Dashboard.
+    const totals = new Map<string, { count: number, cents: number }>();
+    for (const expense of expensesFailed ? [] : expenses ?? []) {
+        const key = expense.category?.id ?? UNCATEGORIZED;
+        const current = totals.get(key) ?? { count: 0, cents: 0 };
+        totals.set(key, { count: current.count + 1, cents: current.cents + amountToCents(expense.amount) });
+    }
+    const totalOf = (key: string) => totals.get(key) ?? { count: 0, cents: 0 };
+    const monthTotalCents = [...totals.values()].reduce((acc, total) => acc + total.cents, 0);
+    const uncategorized = totalOf(UNCATEGORIZED);
+
+    // Biggest spend first. While loading or failed the amounts are unknown: keep the saved order so rows don't jump.
+    const valuesKnown = !isLoadingExpenses && !expensesFailed;
+    const sortedCategories = valuesKnown
+        ? [...(categories ?? [])].sort((a, b) => totalOf(b.id).cents - totalOf(a.id).cents)
+        : categories ?? [];
+
+    // "3 despesas · 26,8%". The % is display-only (rounded to 1 decimal; the rows may not add up to exactly 100%).
+    function metaLine(key: string) {
+        if (expensesFailed) return "— despesas";
+        const { count, cents } = totalOf(key);
+        const percent = Math.round(cents * 1000 / monthTotalCents) / 10;
+        // Spending that rounds to 0 must not read as "0%".
+        const share = monthTotalCents <= 0 ? "" : ` · ${cents > 0 && percent === 0 ? "< 0,1" : percent.toLocaleString("pt-BR")}%`;
+        return `${count} ${count === 1 ? "despesa" : "despesas"}${share}`;
+    }
+
+    // Rendered twice per row: under the name on phones, on the right from sm up (the other copy is display:none,
+    // so screen readers read it once). On a 360px phone a right column squeezed long names to one word per line.
+    function amountCell(key: string, className: string) {
+        if (expensesFailed) return <span className={`${className} shrink-0 font-[600] text-base md:text-lg text-neutral-400`} aria-label="Valor indisponível">—</span>;
+        if (isLoadingExpenses) return <LoadingSkeleton className={`${className} h-5 w-24 rounded-lg shrink-0`} />;
+        return <span className={`${className} shrink-0 whitespace-nowrap tabular-nums font-[600] text-base md:text-lg`}>{formatMoney(String(totalOf(key).cents))}</span>;
+    }
 
     async function deleteSelectedCategory() {
         try {
@@ -178,56 +217,44 @@ export default function Main() {
                     </div>
                     : null}
 
-                <div
-                    className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 w-full"
-                >
-
-                    {
-                        categories?.map((category, index) =>
-                            <div key={`category-div-${index}`} className="col-span-1">
-                                <CardSkeleton>
-                                    <div className="flex justify-between items-center gap-2 mb-6">
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            <CategoryIcon color={category.color} />
-
-                                            <div className="flex flex-col min-w-0">
-                                                <span className="text-base font-[600] break-words">
-                                                    {category.title}
-                                                </span>
-                                                {expensesFailed ? <span className="text-[11px]/3 text-neutral-600">— despesas</span> : isLoadingExpenses ?
-                                                    <LoadingSkeleton className="h-3 w-16 rounded-lg mt-1" />
-                                                    :
-                                                    <span className="text-[11px]/2 text-neutral-600">
-                                                        {(() => {
-                                                            const count = expenses?.filter(expense => expense.category?.id === category.id).length ?? 0;
-                                                            return `${count} ${count === 1 ? "despesa" : "despesas"}`;
-                                                        })()}
-                                                    </span>
-                                                }
-                                            </div>
+                {/* One ranked list on every screen size: the page compares where the month's money went,
+                    and the content area is too narrow for tiles (names broke mid-word). */}
+                {sortedCategories.length > 0 || uncategorized.count > 0 ?
+                    <div className="w-full">
+                        <CardSkeleton padding={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+                            <ul>
+                                {sortedCategories.map(category =>
+                                    <li key={category.id} className="flex items-center gap-3 px-4 md:px-6 py-3 min-h-16 border-b border-slate-200 last:border-b-0">
+                                        <CategoryIcon color={category.color} />
+                                        <div className="flex flex-col flex-1 min-w-0">
+                                            <span className="font-[600] break-words">{category.title}</span>
+                                            {isLoadingExpenses ? <LoadingSkeleton className="h-3 w-24 rounded-lg mt-1" /> :
+                                                <span className="text-xs text-neutral-600">{metaLine(category.id)}</span>}
+                                            {amountCell(category.id, "sm:hidden mt-1")}
                                         </div>
-
-                                        {/* {renderBadge(Number(data.expensesTotal[3]._sum.amount), Number(data.expensesTotal[2]._sum.amount), true)} */}
-
+                                        {amountCell(category.id, "hidden sm:block")}
                                         <MoreOptionButton label={`Mais opções para ${category.title}`} onClick={(e) => handleMoreOptionsButton(e, category)} />
-                                    </div>
+                                    </li>
+                                )}
 
-                                    {expensesFailed ? <span className="font-[600] text-2xl text-neutral-400" aria-label="Valor indisponível">—</span> : isLoadingExpenses ?
-                                        <LoadingSkeleton className="h-8 w-32 rounded-lg" />
-                                        :
-                                        <span className="font-[600] text-2xl">{
-                                            // Integer cents: no float rounding in the total.
-                                            formatMoney(String(expenses?.reduce((acc, expense) => {
-                                                if (expense.category?.id === category.id) return acc + amountToCents(expense.amount);
-                                                return acc;
-                                            }, 0) ?? 0))
-                                        }</span>
-                                    }
-                                </CardSkeleton>
-                            </div>
-                        )
-                    }
-                </div>
+                                {/* Expenses without a category (or whose category was deleted). Read-only: not a real category,
+                                    so no menu; the empty space keeps its amount in line with the others. Always last. */}
+                                {valuesKnown && uncategorized.count > 0 ?
+                                    <li className="flex items-center gap-3 px-4 md:px-6 py-3 min-h-16">
+                                        <CategoryIcon color="A3A3A3" />
+                                        <div className="flex flex-col flex-1 min-w-0">
+                                            <span className="font-[600] break-words">Sem categoria</span>
+                                            <span className="text-xs text-neutral-600">{metaLine(UNCATEGORIZED)}</span>
+                                            {amountCell(UNCATEGORIZED, "sm:hidden mt-1")}
+                                        </div>
+                                        {amountCell(UNCATEGORIZED, "hidden sm:block")}
+                                        <div className="w-11 shrink-0" aria-hidden="true" />
+                                    </li>
+                                    : null}
+                            </ul>
+                        </CardSkeleton>
+                    </div>
+                    : null}
             </div>
         </>
     );

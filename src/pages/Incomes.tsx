@@ -41,6 +41,7 @@ export default function Main() {
 
             queryClient.setQueryData(incomesByMonthQuery(currentDate).queryKey, (oldValue: Income[]) =>
                     oldValue.filter(income => income.id !== selectedIncome?.id));
+            queryClient.invalidateQueries({ queryKey: ['carryover'] }); // What was left over into later months changed
 
             setSelectedIncome(undefined);
             setDeleteModalOpen(false);
@@ -61,6 +62,7 @@ export default function Main() {
         setSelectedIncome(undefined);
         setAddOrEditModalOpen(false);
         queryClient.refetchQueries({ queryKey: [incomesByMonthQuery(currentDate).queryKey[0]] });
+        queryClient.invalidateQueries({ queryKey: ['carryover'] });
     }
 
     return (

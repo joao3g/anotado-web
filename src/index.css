@@ -10,6 +10,7 @@
   --color-brand-coral: #FF7A59; /* Small highlights only. Never for money values. */
   --color-ink: #12201F;         /* Text on light backgrounds */
   --color-snow: #ffffff;        /* Always white, also in dark mode (camera screen, text on red buttons) */
+  --color-danger: #DC2626;      /* Red button background: white text on it is 4.8:1 (red-500 was 3.8:1) */
 
   /* Toasts: slide in from the top, and a bar that empties during the toast's duration */
   --animate-toast-in: toast-in 220ms ease-out;
@@ -67,6 +68,7 @@
   --color-red-600: #F87171;
   --color-red-700: #FCA5A5;
   --color-red-900: #FECACA;
+  --color-danger: #B42318;      /* red-600 is light pink in dark mode; white text on this is 6.5:1 */
   --color-green-100: #12301F;
   --color-green-600: #4ADE80;
   --color-green-700: #6EE7A0;

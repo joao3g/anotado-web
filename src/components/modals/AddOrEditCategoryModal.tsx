@@ -28,11 +28,15 @@ export function AddOrEditCategoryModal(props: AddOrEditCategoryModalProps) {
     async function insertOrUpdateCategory(event: React.FormEvent) {
         event.preventDefault(); // A <form>: no page reload
         if (saving) return;
+
+        if (!title.trim()) return addToast("Informe um nome.", "error");
+        if (!color) return addToast("Escolha uma cor.", "error");
+
         setSaving(true);
 
         try {
             const data = {
-                title,
+                title: title.trim(),
                 description,
                 color
             };

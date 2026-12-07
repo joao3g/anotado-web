@@ -129,7 +129,9 @@ export function Select({ label, ...props }: SelectProps) {
                 {...props}
                 id={id}
                 className="px-4 py-2 pr-10 bg-white appearance-none rounded-full shadow-black-100 shadow-sm/10 text-base md:text-sm focus:outline-1 focus:outline-brand cursor-pointer"
-                defaultValue="blank"
+                // Options ready on the first render (e.g. the income "Mês"): start on the selected one, not on the blank prompt.
+                // Options loaded later still use their own `selected`, as before.
+                defaultValue={props.options?.find(option => option.selected)?.value ?? "blank"}
             >
                 <option id="blank" value="blank" key="blank-option" disabled hidden>Selecione uma opção</option>
                 {

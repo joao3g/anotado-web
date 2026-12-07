@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Input } from "../Input";
+import { Input, Select } from "../Input";
 import { Button } from "../Button";
 import { Modal } from "./Modal";
 import { useToast } from "../../hooks/useToast";
+import { useDate } from "../../hooks/useDate";
 import type { Income } from "../../api/types/income";
 import { createIncome, updateIncome } from "../../api/services/income.service";
 import { amountToCents, centsToAmountString, formatMoney, inputToCents } from "../../utils";
@@ -13,14 +14,33 @@ type AddOrEditIncomeModalProps = {
     data?: Income
 }
 
+// "YYYY-MM-01" for a year and a 0-based month, built as a string: no Date, so Brazil (UTC-3) never shifts it.
+function monthValue(year: number, monthIndex: number) {
+    const normalizedYear = year + Math.floor(monthIndex / 12);
+    const normalizedMonth = ((monthIndex % 12) + 12) % 12;
+    return `${normalizedYear}-${String(normalizedMonth + 1).padStart(2, "0")}-01`;
+}
+
+// "novembro de 2026". UTC on both sides, so the label is the same month as the value.
+function monthTitle(value: string) {
+    const [year, month] = value.split("-").map(Number);
+    return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
+    const { currentDate } = useDate();
 
     const [title, setTitle] = useState(props.data?.title || "");
     // Integer cents: no float math in the form.
     const [amountCents, setAmountCents] = useState(props.data ? amountToCents(props.data.amount) : 0);
-    // "YYYY-MM-DD" string end to end: no Date object, so Brazil (UTC-3) never shifts the day.
-    // Before, 01/12 (UTC midnight) became 30/11 locally, and the backend moved it to 01/11: one month early.
-    const [date, setDate] = useState(props.data?.date ? props.data.date.slice(0, 10) : new Date().toLocaleDateString("en-CA"));
+    // An income belongs to a month (the backend stores day 1). A full date field defaulting to today
+    // sent an income added while viewing November into December. Now: the month on screen, or the income's own month.
+    const [date, setDate] = useState(props.data?.date
+        ? `${props.data.date.slice(0, 7)}-01`
+        : monthValue(currentDate.getFullYear(), currentDate.getMonth()));
+    // 12 months before and after the starting month.
+    const [baseYear, baseMonth] = [Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1];
+    const [monthOptions] = useState(() => Array.from({ length: 25 }, (_, index) => monthValue(baseYear, baseMonth - 12 + index)));
 
     // True while the request runs: the button is disabled, so a double tap can't create the income twice.
     const [saving, setSaving] = useState(false);
@@ -30,11 +50,15 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
     async function insertOrUpdateIncome(event: React.FormEvent) {
         event.preventDefault(); // A <form>: no page reload
         if (saving) return;
+
+        if (!title.trim()) return addToast("Informe uma descrição.", "error");
+        if (amountCents <= 0) return addToast("Informe um valor maior que zero.", "error");
+
         setSaving(true);
 
         try {
             const data = {
-                title,
+                title: title.trim(),
                 // The API takes a JSON number: "150.00" -> 150. The backend rejects anything with more than 2 decimals.
                 amount: Number(centsToAmountString(amountCents)),
                 date
@@ -77,10 +101,9 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
                     onChange={(e) => { setAmountCents(inputToCents(e.target.value)); }}
                 />
 
-                <Input
-                    type="date"
-                    label="Data"
-                    value={date}
+                <Select
+                    label="Mês"
+                    options={monthOptions.map(value => ({ value, title: monthTitle(value), selected: value === date }))}
                     onChange={(e) => { setDate(e.target.value) }}
                 />
             </div>
