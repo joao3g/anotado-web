@@ -58,6 +58,9 @@ export type InvoiceCheckResult = {
     card: { id: string, title: string }
     matched: { line: InvoiceLine, expense: InvoiceAppExpense }[]
     missingInApp: InvoiceLine[]
+    // Lines of this invoice that the app put in the previous one (bought just before the closing day, posted by the bank after it).
+    // suggestedDate ("YYYY-MM-DD") moves the expense to this invoice. Only a suggestion: the user confirms.
+    inPreviousInvoice: { line: InvoiceLine, expense: InvoiceAppExpense, suggestedDate: string }[]
     notOnInvoice: InvoiceAppExpense[]
     ignored: (InvoiceLine & { reason: "PAYMENT" | "REFUND" | "OTHER" | "INVALID" })[]
     totals: { invoiceCharges: string, invoiceCredits: string, app: string } // Money as "1234.56"
