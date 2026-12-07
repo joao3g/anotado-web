@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { useLoaderData } from "react-router";
-import { MoreOptionButton } from '../components/Input';
+import { DropdownMenu } from '../components/DropdownMenu';
 import { Button } from '../components/Button';
 import { Edit, Plus, Trash } from 'lucide-react';
 import DeleteModal from '../components/modals/DeleteConfirmModal';
 import { useToast } from '../hooks/useToast';
-import { amountToCents, formatMoney, getOptionsPopupPosition } from '../utils';
+import { amountToCents, formatMoney } from '../utils';
 import { CardSkeleton } from '../components/CardSkeleton';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { useDate } from '../hooks/useDate';
@@ -34,8 +34,6 @@ export default function Main() {
 
     const [addOrEditModalOpen, setAddOrEditModalOpen] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-    const [showMoreOptionsModal, setShowMoreOptionsModal] = useState(false);
-    const [moreOptionsModalCoordinates, setMoreOptionsModalCoordinates] = useState([0, 0]);
 
     const queries = useQueries({
         queries: [
@@ -116,55 +114,8 @@ export default function Main() {
         queryClient.refetchQueries({ queryKey: categoriesQuery().queryKey });
     }
 
-    function handleMoreOptionsButton(e: React.MouseEvent, category: Category) {
-        const [calcX, calcY] = getOptionsPopupPosition(e);
-
-        setSelectedCategory(category);
-        setMoreOptionsModalCoordinates([calcX, calcY]);
-        setShowMoreOptionsModal(true);
-    }
-
     return (
         <>
-            {showMoreOptionsModal ?
-                <>
-                    <div
-                        className={`fixed inset-0 z-999 bg-slate-900/2`}
-                        onClick={() => {
-                            setSelectedCategory(undefined);
-                            setShowMoreOptionsModal(false);
-                        }}
-                    />
-
-                    <div
-                        className={`fixed flex flex-col rounded-3xl w-40 bg-white z-999 border-1 border-slate-200 shadow-lg`}
-                        style={{ left: moreOptionsModalCoordinates[0], top: moreOptionsModalCoordinates[1] }}
-                    >
-                        <button
-                            className="flex items-center gap-2 border-b-1 px-4 py-2 border-slate-200 rounded-t-3xl hover:bg-slate-200/30 hover:cursor-pointer"
-                            onClick={() => {
-                                setAddOrEditModalOpen(true);
-                                setShowMoreOptionsModal(false);
-                            }}
-                        >
-                            <Edit size={16} />
-                            Editar
-                        </button>
-
-                        <button
-                            className="flex items-center gap-2 text-red-600 px-4 py-2 rounded-b-3xl hover:bg-slate-200/30 hover:cursor-pointer"
-                            onClick={() => {
-                                setDeleteModalOpen(true);
-                                setShowMoreOptionsModal(false);
-                            }}
-                        >
-                            <Trash size={16} />
-                            Deletar
-                        </button>
-                    </div>
-                </>
-                : null}
-
             {addOrEditModalOpen ?
                 <AddOrEditCategoryModal
                     onClose={() => {
@@ -178,7 +129,7 @@ export default function Main() {
 
             {deleteModalOpen ?
                 <DeleteModal
-                    title={`Deletar a categoria "${selectedCategory?.title}"?`}
+                    title={`Excluir a categoria "${selectedCategory?.title}"?`}
                     description="Essa categoria será removida da sua lista. Transações existentes relacionadas com essa categoria serão mantidas e marcadas como descategorizadas."
                     onDelete={deleteSelectedCategory}
                     onClose={() => setDeleteModalOpen(false)}
@@ -233,7 +184,11 @@ export default function Main() {
                                             {amountCell(category.id, "sm:hidden mt-1")}
                                         </div>
                                         {amountCell(category.id, "hidden sm:block")}
-                                        <MoreOptionButton label={`Mais opções para ${category.title}`} onClick={(e) => handleMoreOptionsButton(e, category)} />
+                                        <DropdownMenu label={`Mais opções para ${category.title}`} items={[
+                                                { label: "Editar", icon: <Edit size={16} />, onSelect: () => { setSelectedCategory(category); setAddOrEditModalOpen(true); } },
+                                                "separator",
+                                                { label: "Excluir", icon: <Trash size={16} />, destructive: true, onSelect: () => { setSelectedCategory(category); setDeleteModalOpen(true); } }
+                                            ]} />
                                     </li>
                                 )}
 

@@ -3,12 +3,32 @@ import { useId, useState } from "react";
 
 interface CustomInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
     label: string;
+    // Shown under the field in red, linked with aria-describedby, and the field is marked aria-invalid.
+    error?: string;
+}
+
+// Shared field look (shadcn style): 1px border, teal ring on focus, red border when invalid.
+// 44px tall on phones (touch target), 40px from md up. text-base on phones so iPhones don't zoom in.
+const FIELD = "w-full h-11 md:h-10 px-4 bg-white border-1 border-slate-200 rounded-full text-base md:text-sm text-ink placeholder:text-neutral-500 outline-none transition-shadow focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/25 aria-[invalid=true]:border-red-600 aria-[invalid=true]:ring-red-600/20 disabled:opacity-50 disabled:cursor-not-allowed";
+
+function FieldError(props: { id: string, error?: string }) {
+    if (!props.error) return null;
+    return <span id={props.id} className="text-xs text-red-600">{props.error}</span>;
+}
+
+// aria props for a field that may show an error, keeping any aria-describedby the caller passed.
+function errorProps(errorId: string, error: string | undefined, describedBy: string | undefined) {
+    return {
+        "aria-invalid": error ? true : undefined,
+        "aria-describedby": [describedBy, error ? errorId : undefined].filter(Boolean).join(" ") || undefined,
+    };
 }
 
 // The label is linked to the field (htmlFor/id), so tapping it focuses the field and screen readers read it.
-export function Input({ label, ...props }: CustomInputProps) {
+export function Input({ label, error, ...props }: CustomInputProps) {
     const generatedId = useId();
     const id = props.id ?? generatedId;
+    const errorId = `${id}-error`;
 
     return (
         <div className="flex flex-col gap-y-1 flex-1 w-full">
@@ -16,27 +36,32 @@ export function Input({ label, ...props }: CustomInputProps) {
             <input
                 {...props}
                 id={id}
-                className="px-4 py-2 bg-white rounded-full shadow-black-100 shadow-sm/10 text-base md:text-sm focus:outline-1 focus:outline-brand"
+                {...errorProps(errorId, error, props["aria-describedby"])}
+                className={FIELD}
             />
+            <FieldError id={errorId} error={error} />
         </div>
     )
 }
 
 // Password field with an eye button: hidden by default, shown only while the user turns it on.
 // type="button" so the eye never submits the form. autoComplete is kept for password managers.
-export function PasswordInput({ label, ...props }: Omit<CustomInputProps, "type">) {
+export function PasswordInput({ label, error, ...props }: Omit<CustomInputProps, "type">) {
     const [visible, setVisible] = useState(false);
-    const id = useId();
+    const generatedId = useId();
+    const id = props.id ?? generatedId;
+    const errorId = `${id}-error`;
 
     return (
         <div className="flex flex-col gap-y-1 flex-1 w-full">
-            <label htmlFor={props.id ?? id} className="text-sm font-[500]">{label}</label>
+            <label htmlFor={id} className="text-sm font-[500]">{label}</label>
             <div className="relative w-full">
                 <input
-                    id={id}
                     {...props}
+                    id={id}
+                    {...errorProps(errorId, error, props["aria-describedby"])}
                     type={visible ? "text" : "password"}
-                    className="w-full pl-4 pr-11 py-2 bg-white rounded-full shadow-black-100 shadow-sm/10 text-base md:text-sm focus:outline-1 focus:outline-brand"
+                    className={`${FIELD} pr-11`}
                 />
                 <button
                     type="button"
@@ -49,6 +74,7 @@ export function PasswordInput({ label, ...props }: Omit<CustomInputProps, "type"
                     {visible ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
             </div>
+            <FieldError id={errorId} error={error} />
         </div>
     )
 }
@@ -56,16 +82,22 @@ export function PasswordInput({ label, ...props }: Omit<CustomInputProps, "type"
 type MoreOptionButtonProps = {
     onClick: React.MouseEventHandler
     label?: string // Screen reader text, e.g. "Mais opções para Aluguel"
+    ref?: React.Ref<HTMLButtonElement> // DropdownMenu returns focus here when the menu closes
+    expanded?: boolean // aria-expanded: whether its menu is open
+    controls?: string // aria-controls: the menu's id while open
 }
 
 // A real button (keyboard, focus ring) with a 44px touch target.
-export function MoreOptionButton(props: MoreOptionButtonProps) {
+export function MoreOptionButton({ ref, ...props }: MoreOptionButtonProps) {
     return (
         <button
+            ref={ref}
             type="button"
             aria-label={props.label ?? "Mais opções"}
             aria-haspopup="menu"
-            className="flex justify-center items-center size-11 shrink-0 rounded-full hover:bg-slate-200/40 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand"
+            aria-expanded={props.expanded}
+            aria-controls={props.controls}
+            className={`flex justify-center items-center size-11 shrink-0 rounded-full hover:bg-neutral-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${props.expanded ? "bg-neutral-100" : ""}`}
             onClick={props.onClick}
         >
             <Ellipsis size={16} className="text-ink" fill="currentColor" />
@@ -74,16 +106,13 @@ export function MoreOptionButton(props: MoreOptionButtonProps) {
 }
 
 export function SearchInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
-    const [focus, setFocus] = useState(false);
-
+    // focus-within on the wrapper: the ring shows around the icon and the field together.
     return (
-        <div className={`flex items-center gap-2 w-full px-4 py-2 bg-white rounded-full shadow-black-100 shadow-sm/10 text-base md:text-sm ${focus ? "outline-1 outline-brand" : null}`} >
-            <Search size={16} className="text-slate-600" />
+        <div className="flex items-center gap-2 w-full h-11 md:h-10 px-4 bg-white border-1 border-slate-200 rounded-full text-base md:text-sm transition-shadow focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/25">
+            <Search size={16} className="text-neutral-600 shrink-0" />
             <input
                 {...props}
-                className="focus:outline-0"
-                onFocus={() => setFocus(true)}
-                onBlur={() => setFocus(false)}
+                className="w-full bg-transparent text-ink placeholder:text-neutral-500 outline-none"
             />
         </div>
     );
@@ -116,35 +145,41 @@ export function SelectCard(props: SelectCardProps) {
 interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
     label: string
     options?: { value: string, title: string, selected?: boolean }[]
+    error?: string // Same as Input: red text under the field, aria-invalid
 }
 
-export function Select({ label, ...props }: SelectProps) {
+export function Select({ label, error, ...props }: SelectProps) {
     const generatedId = useId();
     const id = props.id ?? generatedId;
+    const errorId = `${id}-error`;
 
     return (
-        <div className="relative flex flex-col gap-y-1 flex-1">
+        <div className="flex flex-col gap-y-1 flex-1">
             <label htmlFor={id} className="text-sm font-[500]">{label}</label>
-            <select
-                {...props}
-                id={id}
-                className="px-4 py-2 pr-10 bg-white appearance-none rounded-full shadow-black-100 shadow-sm/10 text-base md:text-sm focus:outline-1 focus:outline-brand cursor-pointer"
-                // Options ready on the first render (e.g. the income "Mês"): start on the selected one, not on the blank prompt.
-                // Options loaded later still use their own `selected`, as before.
-                defaultValue={props.options?.find(option => option.selected)?.value ?? "blank"}
-            >
-                <option id="blank" value="blank" key="blank-option" disabled hidden>Selecione uma opção</option>
-                {
-                    props.options?.map((option, index) => {
-                        return <option key={index} value={option.value} selected={option.selected}>{option.title}</option>
-                    })
-                }
-            </select>
+            <div className="relative">
+                <select
+                    {...props}
+                    id={id}
+                    {...errorProps(errorId, error, props["aria-describedby"])}
+                    className={`${FIELD} pr-10 appearance-none cursor-pointer`}
+                    // Options ready on the first render (e.g. the income "Mês"): start on the selected one, not on the blank prompt.
+                    // Options loaded later still use their own `selected`, as before.
+                    defaultValue={props.options?.find(option => option.selected)?.value ?? "blank"}
+                >
+                    <option id="blank" value="blank" key="blank-option" disabled hidden>Selecione uma opção</option>
+                    {
+                        props.options?.map((option, index) => {
+                            return <option key={index} value={option.value} selected={option.selected}>{option.title}</option>
+                        })
+                    }
+                </select>
 
-            <ChevronDown
-                className="absolute bottom-3 md:bottom-2 right-4 text-neutral-600"
-                size={16}
-            />
+                <ChevronDown
+                    className="pointer-events-none absolute top-1/2 -translate-y-1/2 right-4 text-neutral-600"
+                    size={16}
+                />
+            </div>
+            <FieldError id={errorId} error={error} />
         </div>
     );
 }

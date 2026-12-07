@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { useLoaderData, useNavigate } from "react-router";
 import { isAxiosError } from 'axios';
-import { MoreOptionButton } from '../components/Input';
+import { DropdownMenu } from '../components/DropdownMenu';
 import { Button } from '../components/Button';
 import { CreditCard, Edit, FileSearch, Plus, Trash } from 'lucide-react';
 import DeleteModal from '../components/modals/DeleteConfirmModal';
 import { useToast } from '../hooks/useToast';
-import { amountToCents, formatMoney, getOptionsPopupPosition } from '../utils';
+import { amountToCents, formatMoney } from '../utils';
 import { CardSkeleton } from '../components/CardSkeleton';
+import { EmptyState } from '../components/EmptyState';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { useDate } from '../hooks/useDate';
 import type { Card } from '../api/types/card';
@@ -33,8 +34,6 @@ export default function Main() {
 
     const [addOrEditModalOpen, setAddOrEditModalOpen] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-    const [showMoreOptionsModal, setShowMoreOptionsModal] = useState(false);
-    const [moreOptionsModalCoordinates, setMoreOptionsModalCoordinates] = useState([0, 0]);
 
     const queries = useQueries({
         queries: [
@@ -95,66 +94,8 @@ export default function Main() {
         if (recalculatedExpenses > 0) await invalidateAfterRecurrenceChange();
     }
 
-    function handleMoreOptionsButton(e: React.MouseEvent, card: Card) {
-        const [calcX, calcY] = getOptionsPopupPosition(e, { width: 176, height: 130 }); // w-44, 3 items
-
-        setSelectedCard(card);
-        setMoreOptionsModalCoordinates([calcX, calcY]);
-        setShowMoreOptionsModal(true);
-    }
-
     return (
         <>
-            {showMoreOptionsModal ?
-                <>
-                    <div
-                        className={`fixed inset-0 z-999 bg-slate-900/2`}
-                        onClick={() => {
-                            setSelectedCard(undefined);
-                            setShowMoreOptionsModal(false);
-                        }}
-                    />
-
-                    <div
-                        className={`fixed flex flex-col rounded-3xl w-44 bg-white z-999 border-1 border-slate-200 shadow-lg`}
-                        style={{ left: moreOptionsModalCoordinates[0], top: moreOptionsModalCoordinates[1] }}
-                    >
-                        <button
-                            className="flex items-center gap-2 border-b-1 px-4 py-2 border-slate-200 rounded-t-3xl hover:bg-slate-200/30 hover:cursor-pointer"
-                            onClick={() => {
-                                setAddOrEditModalOpen(true);
-                                setShowMoreOptionsModal(false);
-                            }}
-                        >
-                            <Edit size={16} />
-                            Editar
-                        </button>
-
-                        <button
-                            className="flex items-center gap-2 whitespace-nowrap border-b-1 px-4 py-2 border-slate-200 hover:bg-slate-200/30 hover:cursor-pointer"
-                            onClick={() => {
-                                setShowMoreOptionsModal(false);
-                                if (selectedCard) navigate(`/cards/${selectedCard.id}/invoice-check`);
-                            }}
-                        >
-                            <FileSearch size={16} />
-                            Conferir fatura
-                        </button>
-
-                        <button
-                            className="flex items-center gap-2 text-red-600 px-4 py-2 rounded-b-3xl hover:bg-slate-200/30 hover:cursor-pointer"
-                            onClick={() => {
-                                setDeleteModalOpen(true);
-                                setShowMoreOptionsModal(false);
-                            }}
-                        >
-                            <Trash size={16} />
-                            Deletar
-                        </button>
-                    </div>
-                </>
-                : null}
-
             {addOrEditModalOpen ?
                 <AddOrEditCardModal
                     onClose={() => {
@@ -168,7 +109,7 @@ export default function Main() {
 
             {deleteModalOpen ?
                 <DeleteModal
-                    title={`Deletar o cartão "${selectedCard?.title}"?`}
+                    title={`Excluir o cartão "${selectedCard?.title}"?`}
                     description="Só é possível excluir cartões sem despesas ou recorrências vinculadas."
                     onDelete={deleteSelectedCard}
                     onClose={() => setDeleteModalOpen(false)}
@@ -201,18 +142,16 @@ export default function Main() {
 
                 {cards?.length === 0 ?
                     <div className="w-full">
-                        <CardSkeleton>
-                            <div className="flex flex-col gap-4 justify-center items-center py-12">
-                                <div className="flex items-center justify-center size-16 bg-neutral-100/60 rounded-full text-neutral-500">
-                                    <CreditCard size={24} />
-                                </div>
-                                <span className="text-lg font-[600] text-center">Nenhum cartão cadastrado</span>
-                                <span className="text-sm text-center text-neutral-600">Cadastre um cartão para registrar compras no crédito.</span>
+                        <EmptyState
+                            icon={<CreditCard size={24} />}
+                            title="Nenhum cartão cadastrado"
+                            description="Cadastre um cartão para registrar compras no crédito."
+                            actions={
                                 <div className="w-max">
                                     <Button variant="primary" onClick={() => setAddOrEditModalOpen(true)}>Cadastrar cartão</Button>
                                 </div>
-                            </div>
-                        </CardSkeleton>
+                            }
+                        />
                     </div>
                     : null}
 
@@ -256,7 +195,12 @@ export default function Main() {
                                                 </div>
                                             </div>
 
-                                            <MoreOptionButton label={`Mais opções para ${card.title}`} onClick={(e) => handleMoreOptionsButton(e, card)} />
+                                            <DropdownMenu label={`Mais opções para ${card.title}`} items={[
+                                                { label: "Editar", icon: <Edit size={16} />, onSelect: () => { setSelectedCard(card); setAddOrEditModalOpen(true); } },
+                                                { label: "Conferir fatura", icon: <FileSearch size={16} />, onSelect: () => navigate(`/cards/${card.id}/invoice-check`) },
+                                                "separator",
+                                                { label: "Excluir", icon: <Trash size={16} />, destructive: true, onSelect: () => { setSelectedCard(card); setDeleteModalOpen(true); } }
+                                            ]} />
                                         </div>
 
                                         {expensesFailed ? <span className="font-[600] text-2xl text-neutral-400" aria-label="Valor indisponível">—</span> : isLoadingExpenses ?

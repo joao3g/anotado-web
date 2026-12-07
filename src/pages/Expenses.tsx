@@ -9,6 +9,7 @@ import { AddOrEditExpenseModal } from '../components/modals/AddOrEditExpenseModa
 import { deleteExpense } from '../api/services/expense.service';
 import { amountToCents, formatMoney, PAYMENT_METHOD_MAP, UNCATEGORIZED_TITLE } from '../utils';
 import { CardSkeleton } from '../components/CardSkeleton';
+import { EmptyState } from '../components/EmptyState';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { LoadError } from '../components/LoadError';
 import { ExpensesTable } from '../components/Table';
@@ -133,7 +134,7 @@ export default function Main() {
 
             {deleteModalOpen ?
                 <DeleteModal
-                    title={`Deletar a despesa "${selectedExpense?.title}"?`}
+                    title={`Excluir a despesa "${selectedExpense?.title}"?`}
                     description="Essa despesa será permanentemente removida e seus dashboards serão atualizados imediatamente. Essa ação não pode ser desfeita."
                     onDelete={deleteSelectedExpense}
                     onClose={() => setDeleteModalOpen(false)}
@@ -208,16 +209,11 @@ export default function Main() {
                             </div>
                             :
                             <div className="w-full">
-                                <CardSkeleton>
-                                    <div className="flex flex-col gap-4 justify-center items-center py-12">
-                                        <div className="flex items-center justify-center size-16 bg-neutral-100/60 rounded-full text-neutral-500">
-                                            <TrendingDown size={24} />
-                                        </div>
-
-                                        <span className="text-lg font-[600] text-center">{`Nenhuma despesa em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}</span>
-
-                                        <span className="text-sm text-center text-neutral-600">Adicione uma despesa ou troque o mês no topo.</span>
-
+                                <EmptyState
+                                    icon={<TrendingDown size={24} />}
+                                    title={`Nenhuma despesa em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}
+                                    description="Adicione uma despesa ou troque o mês no topo."
+                                    actions={
                                         <div className="w-max">
                                             <Button variant="primary" onClick={() => setAddModalOpen(true)}>
                                                 <div className="flex items-center gap-2">
@@ -226,8 +222,8 @@ export default function Main() {
                                                 </div>
                                             </Button>
                                         </div>
-                                    </div>
-                                </CardSkeleton>
+                                    }
+                                />
                             </div>
                 }
             </div>
