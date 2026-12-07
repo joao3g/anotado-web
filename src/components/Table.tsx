@@ -22,21 +22,25 @@ type BasicTableProps = {
     caption: {
         title: string
         description?: string
+        action?: React.ReactNode // Shown at the right of the title, e.g. a "Ver todas" link
     }
 }
 
 export function BasicTable(props: BasicTableProps) {
     return (
         <div className="flex flex-col gap-3 w-full">
-            <div className="flex flex-col px-6">
-                <span className="text-md font-[600]">
-                    {props.caption.title}
-                </span>
-                {props.caption.description ?
-                    <span className="text-xs text-neutral-600">
-                        {props.caption.description}
+            <div className="flex justify-between items-start gap-3 px-6">
+                <div className="flex flex-col">
+                    <span className="text-md font-[600]">
+                        {props.caption.title}
                     </span>
-                    : null}
+                    {props.caption.description ?
+                        <span className="text-xs text-neutral-600">
+                            {props.caption.description}
+                        </span>
+                        : null}
+                </div>
+                {props.caption.action}
             </div>
 
             <div>

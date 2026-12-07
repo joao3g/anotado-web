@@ -1,12 +1,17 @@
 import { api } from "./client";
 import type { ExpenseCreate, Expense, ExpenseSummarized, ExpenseTotal, ExpenseUpdate } from "../types/expense";
 
+// Returns the due date ("YYYY-MM-DD") the backend chose: for CREDIT, the invoice the purchase went to.
+// undefined with an older API that answers without a body.
 export const createExpense = async (expenseData: ExpenseCreate) => {
-    await api.post<void>(`/expense/create`, expenseData);
+    const { data } = await api.post<{ dueDate?: string } | string>(`/expense/create`, expenseData);
+    return typeof data === "object" && data?.dueDate ? data.dueDate : undefined;
 }
 
+// Returns the saved expense's due date ("YYYY-MM-DD"), recomputed by the backend when the date or card changed.
 export const updateExpense = async (expenseData: ExpenseUpdate) => {
-    await api.patch<void>(`/expense/update`, expenseData);
+    const { data } = await api.patch<{ dueDate?: string }>(`/expense/update`, expenseData);
+    return typeof data === "object" && data?.dueDate ? data.dueDate.slice(0, 10) : undefined;
 }
 
 export const getExpensesByMonth = async (date: Date) => {

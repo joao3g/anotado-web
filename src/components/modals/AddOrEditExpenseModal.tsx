@@ -18,9 +18,13 @@ type AddOrEditExpenseModalProps = {
     prefill?: { title: string, amountCents: number, date: string, cardId: string }
 }
 
+// "2027-01-10" -> "10 de janeiro de 2027". UTC: the string is a calendar day, so no time zone can shift it.
+const longDate = (isoDate: string) => new Date(`${isoDate}T00:00:00.000Z`).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
 export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
 
-    const [paymentMethod, setPaymentMethod] = useState<typeof PaymentMethod[keyof typeof PaymentMethod] | undefined>(props.data?.paymentMethod ?? (props.prefill ? "CREDIT" : undefined));
+    // A new expense starts as Débito (Crédito when prefilled from a card invoice): saving with nothing chosen did nothing before.
+    const [paymentMethod, setPaymentMethod] = useState<typeof PaymentMethod[keyof typeof PaymentMethod] | undefined>(props.data?.paymentMethod ?? (props.prefill ? "CREDIT" : "DEBIT"));
     const [title, setTitle] = useState(props.data?.title || props.prefill?.title || "");
     // Integer cents: no float math in the form.
     const [amountCents, setAmountCents] = useState(props.data ? amountToCents(props.data.amount) : props.prefill?.amountCents ?? 0);
@@ -42,6 +46,9 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
     async function insertOrUpdateExpense(e: React.MouseEvent) {
         if (saving) return;
 
+        if (!title.trim()) return addToast("Dê um nome à despesa.", "error");
+        if (amountCents <= 0) return addToast("Informe um valor maior que zero.", "error");
+        if (!paymentMethod) return addToast("Escolha a forma de pagamento.", "error");
         // A new expense needs a category. An existing one may stay "Sem categoria".
         if (!props.data && !categoryId) return addToast("Selecione uma categoria.", "error");
         // Every CREDIT expense needs a card: its closing day decides the invoice month.
@@ -66,12 +73,12 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
                     // No category selected = not sent, so the backend keeps the current value (no category).
                     // Card sent only when it changed (CREDIT only): the backend recomputes the invoice date when it is sent.
                     const card = paymentMethod === "CREDIT" && cardId !== props.data.card?.id ? cardId : undefined;
-                    await updateExpense({ id: props.data.id, ...data, category: categoryId || undefined, card });
-                    addToast("Despesa editada com sucesso!", "info");
+                    const dueDate = await updateExpense({ id: props.data.id, ...data, category: categoryId || undefined, card });
+                    addToast(paymentMethod === "CREDIT" && dueDate ? `Despesa editada. Está na fatura que vence em ${longDate(dueDate)}.` : "Despesa editada com sucesso!", "success");
                 }
                 else {
-                    await createExpense({ ...data, category: categoryId, card: paymentMethod === "CREDIT" ? cardId : undefined });
-                    addToast("Despesa criada com sucesso!", "info");
+                    const dueDate = await createExpense({ ...data, category: categoryId, card: paymentMethod === "CREDIT" ? cardId : undefined });
+                    addToast(paymentMethod === "CREDIT" && dueDate ? `Despesa salva na fatura que vence em ${longDate(dueDate)}.` : "Despesa criada com sucesso!", "success");
                 }
 
                 props.onSuccess(e);

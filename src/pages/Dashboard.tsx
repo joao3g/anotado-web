@@ -15,12 +15,14 @@ import { Button } from '../components/Button';
 import { BasicTable } from '../components/Table';
 import { useDate } from '../hooks/useDate';
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { expensesByMonthQuery, expensesSummarizedByMonthQuery } from '../queries/expenses';
 import { carryoverByMonthQuery, incomesByMonthQuery } from '../queries/incomes';
 
+// Latest added first. Sorts a copy: the array is the TanStack Query cache, shared with other pages.
 function getExpenseTableData(expenses: Expense[] | undefined) {
-    return expenses
-        ?.sort((a: Expense, b: Expense) => (new Date(b.createdAt)).getTime() - (new Date(a.createdAt)).getTime())
+    return expenses && [...expenses]
+        .sort((a: Expense, b: Expense) => (new Date(b.createdAt)).getTime() - (new Date(a.createdAt)).getTime())
         .slice(0, 6)
         .map(expense => {
             return {
@@ -31,8 +33,8 @@ function getExpenseTableData(expenses: Expense[] | undefined) {
                     // UTC: the stored date is UTC midnight, so local time (UTC-3) would show the day before.
                     (new Date(expense.transactionDate)).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" }),
                     PAYMENT_METHOD_MAP[expense.paymentMethod],
-                    // CREDIT only: which card the purchase is on.
-                    ...(expense.card ? [expense.card.title] : [])
+                    // CREDIT only: which card the purchase is on, and when its invoice is due (it can be next month).
+                    ...(expense.card ? [expense.card.title, `Venc. ${(new Date(expense.dueDate)).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" })}`] : [])
                 ],
                 valueCents: amountToCents(expense.amount)
             }
@@ -321,15 +323,18 @@ export default function Main() {
         return `${percent}%`;
     }
 
+    // number1 = previous month, number2 = this month (integer cents).
     function renderBadge(number1: number, number2: number, reverseLogic?: boolean) {
         // No previous value (0): a percentage change can't be computed ("Infinity%"), so no badge is shown.
         if (number1 === 0) return null;
+        // Above 999%, a percentage says nothing useful (tiny previous value): no badge.
+        if (Math.abs(number1 - number2) * 100 / Math.abs(number1) > 999) return null;
 
         // Same value in both months: neutral badge, no arrow.
         if (number1 === number2) {
             return (
                 <Badge variant="default">
-                    <div className="flex gap-2">
+                    <div className="flex gap-2" title={`Igual a ${previousMonthName}`} aria-label={`Igual a ${previousMonthName}`}>
                         <Minus size={16} />
                         <span>0,00%</span>
                     </div>
@@ -339,11 +344,13 @@ export default function Main() {
 
         const percentage = getPercentageBetweenValues(number1, number2);
         const isPositive = number1 > number2 ? false : true;
+        // Says what is compared: the badge alone ("36,18%") left the user guessing.
+        const label = `${percentage} ${isPositive ? "a mais" : "a menos"} que ${previousMonthName}`;
 
         if (isPositive) {
             return (
                 <Badge variant={reverseLogic ? "danger" : "success"}>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2" title={label} aria-label={label}>
                         <ArrowUpRight size={16} />
                         <span>
                             {percentage}
@@ -355,7 +362,7 @@ export default function Main() {
 
         return (
             <Badge variant={reverseLogic ? "success" : "danger"}>
-                <div className="flex gap-2">
+                <div className="flex gap-2" title={label} aria-label={label}>
                     <ArrowDownRight size={16} />
                     <span>
                         {percentage}
@@ -363,6 +370,13 @@ export default function Main() {
                 </div>
             </Badge>
         );
+    }
+
+    // Balance vs. the previous month, in reais: a percentage of a balance near zero or negative means nothing.
+    function getBalanceComparison() {
+        const diffCents = (incomeTotalCents - expenseTotalCents) - (data.incomesTotalCents[1] - data.expensesTotalCents[1]);
+        if (diffCents === 0) return `Igual a ${previousMonthName}`;
+        return `${formatMoney(String(Math.abs(diffCents)))} ${diffCents > 0 ? "a mais" : "a menos"} que ${previousMonthName}`;
     }
 
     // Integer cents. formatMoney drops the sign, so it is added back here.
@@ -428,6 +442,7 @@ export default function Main() {
                                         <div className="flex flex-col justify-between items-start mt-6">
                                             <span className="text-xs font-[300]">Entradas somadas</span>
                                             <span className="text-3xl font-[600]">{formatMoney(String(incomeTotalCents))}</span>
+                                            {data.incomesTotalCents[1] !== 0 ? <span className="text-xs text-neutral-600 mt-1">{`Comparado a ${previousMonthName}`}</span> : null}
                                         </div>
                                     </CardSkeleton>
                                 </div>
@@ -445,6 +460,7 @@ export default function Main() {
                                         <div className="flex flex-col justify-between items-start mt-6">
                                             <span className="text-xs font-[300]">Despesas somadas</span>
                                             <span className="text-3xl font-[600]">{formatMoney(String(expenseTotalCents))}</span>
+                                            {data.expensesTotalCents[1] !== 0 ? <span className="text-xs text-neutral-600 mt-1">{`Comparado a ${previousMonthName}`}</span> : null}
                                         </div>
                                     </CardSkeleton>
                                 </div>
@@ -455,17 +471,13 @@ export default function Main() {
                                             <div className="bg-brand/10 size-10 rounded-full flex justify-center items-center">
                                                 <Wallet size={20} className="text-brand" />
                                             </div>
-
-                                            {renderBadge(
-                                                data.incomesTotalCents[1] - data.expensesTotalCents[1],
-                                                data.incomesTotalCents[2] - data.expensesTotalCents[2]
-                                            )}
                                         </div>
 
                                         <div className="flex flex-col justify-between items-start mt-6">
                                             <span className="text-xs font-[300]">Balanço mensal</span>
                                             {/* This month only. The carryover is shown apart, below. */}
                                             <span className="text-3xl font-[600]">{getBalance(incomeTotalCents, expenseTotalCents)}</span>
+                                            <span className="text-xs text-neutral-600 mt-1">{getBalanceComparison()}</span>
                                             {carryoverQuery.isError ?
                                                 <span className="text-xs text-neutral-600 mt-1">Não foi possível calcular o saldo anterior.</span>
                                                 : data.carryoverCents > 0 &&
@@ -511,7 +523,11 @@ export default function Main() {
                                     <CardSkeleton padding={{ left: 0, right: 0 }}>
                                         {tableData ?
                                             <BasicTable
-                                                caption={{ title: "Últimas transações", description: "Atividades recentes em sua(s) conta(s)" }}
+                                                caption={{
+                                                    title: "Últimas transações",
+                                                    description: "Últimas despesas lançadas no mês",
+                                                    action: <Link to="/expenses" className="text-sm text-brand font-[600] whitespace-nowrap hover:underline">Ver todas</Link>
+                                                }}
                                                 data={tableData}
                                             />
                                             : null
