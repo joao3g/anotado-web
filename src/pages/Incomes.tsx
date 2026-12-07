@@ -1,16 +1,17 @@
 import type { Income } from '../api/types/income';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { MoreOptionButton } from '../components/Input';
+import { DropdownMenu } from '../components/DropdownMenu';
 import { Button } from '../components/Button';
 import { Edit, Plus, Trash, TrendingUp } from 'lucide-react';
 import { AddOrEditIncomeModal } from '../components/modals/AddOrEditIncomeModal';
 import DeleteModal from '../components/modals/DeleteConfirmModal';
 import { deleteIncome } from '../api/services/income.service';
 import { useToast } from '../hooks/useToast';
-import { amountToCents, formatMoney, getOptionsPopupPosition } from '../utils';
+import { amountToCents, formatMoney } from '../utils';
 import { LoadError } from '../components/LoadError';
 import { CardSkeleton } from '../components/CardSkeleton';
+import { EmptyState } from '../components/EmptyState';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { useDate } from '../hooks/useDate';
 import { incomesByMonthQuery } from '../queries/incomes';
@@ -24,8 +25,6 @@ export default function Main() {
 
     const [addOrEditModalOpen, setAddOrEditModalOpen] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-    const [showMoreOptionsModal, setShowMoreOptionsModal] = useState(false);
-    const [moreOptionsModalCoordinates, setMoreOptionsModalCoordinates] = useState([0, 0]);
 
     const query = useQuery(incomesByMonthQuery(currentDate));
 
@@ -50,14 +49,6 @@ export default function Main() {
         }
     }
 
-    function handleMoreOptionsButton(e: React.MouseEvent, income: Income) {
-        const [calcX, calcY] = getOptionsPopupPosition(e);
-
-        setSelectedIncome(income);
-        setMoreOptionsModalCoordinates([calcX, calcY]);
-        setShowMoreOptionsModal(true);
-    }
-
     function handleAddOrEdit() {
         setSelectedIncome(undefined);
         setAddOrEditModalOpen(false);
@@ -67,45 +58,6 @@ export default function Main() {
 
     return (
         <>
-            {showMoreOptionsModal ?
-                <>
-                    <div
-                        className={`fixed inset-0 z-999 bg-slate-900/2`}
-                        onClick={() => {
-                            setSelectedIncome(undefined);
-                            setShowMoreOptionsModal(false);
-                        }}
-                    />
-
-                    <div
-                        className={`fixed flex flex-col rounded-3xl w-40 bg-white z-999 border-1 border-slate-200 shadow-lg`}
-                        style={{ left: moreOptionsModalCoordinates[0], top: moreOptionsModalCoordinates[1] }}
-                    >
-                        <button
-                            className="flex items-center gap-2 border-b-1 px-4 py-2 border-slate-200 rounded-t-3xl hover:bg-slate-200/30 hover:cursor-pointer"
-                            onClick={() => {
-                                setAddOrEditModalOpen(true);
-                                setShowMoreOptionsModal(false);
-                            }}
-                        >
-                            <Edit size={16} />
-                            Editar
-                        </button>
-
-                        <button
-                            className="flex items-center gap-2 text-red-600 px-4 py-2 rounded-b-3xl hover:bg-slate-200/30 hover:cursor-pointer"
-                            onClick={() => {
-                                setDeleteModalOpen(true);
-                                setShowMoreOptionsModal(false);
-                            }}
-                        >
-                            <Trash size={16} />
-                            Deletar
-                        </button>
-                    </div>
-                </>
-                : null}
-
             {addOrEditModalOpen ?
                 <AddOrEditIncomeModal
                     onClose={() => {
@@ -119,7 +71,7 @@ export default function Main() {
 
             {deleteModalOpen ?
                 <DeleteModal
-                    title={`Deletar a entrada "${selectedIncome?.title}"?`}
+                    title={`Excluir a entrada "${selectedIncome?.title}"?`}
                     description="Essa entrada será permanentemente removida e seus dashboards serão atualizados imediatamente. Essa ação não pode ser desfeita."
                     onDelete={deleteSelectedIncome}
                     onClose={() => setDeleteModalOpen(false)}
@@ -191,7 +143,11 @@ export default function Main() {
 
                                             {/* {renderBadge(Number(data.expensesTotal[3]._sum.amount), Number(data.expensesTotal[2]._sum.amount), true)} */}
 
-                                            <MoreOptionButton label={`Mais opções para ${income.title}`} onClick={(e) => handleMoreOptionsButton(e, income)} />
+                                            <DropdownMenu label={`Mais opções para ${income.title}`} items={[
+                                                { label: "Editar", icon: <Edit size={16} />, onSelect: () => { setSelectedIncome(income); setAddOrEditModalOpen(true); } },
+                                                "separator",
+                                                { label: "Excluir", icon: <Trash size={16} />, destructive: true, onSelect: () => { setSelectedIncome(income); setDeleteModalOpen(true); } }
+                                            ]} />
                                         </div>
 
                                         <div className="flex flex-col justify-between items-start mt-4 mb-4">
@@ -204,21 +160,16 @@ export default function Main() {
                             )
                             :
                             <div className="col-span-full">
-                                <CardSkeleton>
-                                    <div className="flex flex-col gap-4 justify-center items-center py-12">
-                                        <div className="flex items-center justify-center size-16 bg-neutral-100/60 rounded-full text-neutral-500">
-                                            <TrendingUp size={24} />
-                                        </div>
-
-                                        <span className="text-lg font-[600] text-center">{`Nenhuma entrada em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}</span>
-
-                                        <span className="text-sm text-center text-neutral-600">Adicione uma entrada ou troque o mês no topo.</span>
-
+                                <EmptyState
+                                    icon={<TrendingUp size={24} />}
+                                    title={`Nenhuma entrada em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}
+                                    description="Adicione uma entrada ou troque o mês no topo."
+                                    actions={
                                         <div className="w-max">
                                             <Button variant="primary" onClick={() => setAddOrEditModalOpen(true)}>Adicionar entrada</Button>
                                         </div>
-                                    </div>
-                                </CardSkeleton>
+                                    }
+                                />
                             </div>
                     }
                 </div>

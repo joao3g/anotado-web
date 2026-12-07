@@ -96,23 +96,6 @@ export const PAYMENT_METHOD_TO_COLOR_MAP = {
 // Color without "#", like category colors from the API.
 export const UNCATEGORIZED_TITLE = "Sem categoria";
 export const UNCATEGORIZED_COLOR = "A3A3A3";
-// Position of the "⋯" options popup next to the tap or click. Default size: w-40 (160px) wide, 2 items (about 90px tall).
-// Kept inside the screen on phones; opens above the tap when there is no room below.
-export const getOptionsPopupPosition = (event: { clientX: number, clientY: number, currentTarget?: EventTarget | null }, size = { width: 160, height: 90 }): [number, number] => {
-    const MARGIN = 8;
-
-    // Opened with the keyboard (Enter/Space): no mouse position (0, 0), so use the center of the button itself.
-    if (event.clientX === 0 && event.clientY === 0 && event.currentTarget instanceof Element) {
-        const rect = event.currentTarget.getBoundingClientRect();
-        event = { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
-    }
-
-    const x = Math.max(MARGIN, Math.min(event.clientX - size.width / 2, window.innerWidth - size.width - MARGIN));
-    const below = event.clientY + 20;
-    const y = below + size.height > window.innerHeight - MARGIN ? event.clientY - size.height - 10 : below;
-
-    return [x, Math.max(MARGIN, y)];
-};
 
 // Brazilian phone for display: "11912345678" -> "(11) 91234-5678", "1132345678" -> "(11) 3234-5678".
 // Also used while typing (partial numbers). Stored and sent as digits only.

@@ -1,7 +1,6 @@
 import { Circle, Edit, Trash } from "lucide-react"
-import { useState } from "react"
-import { amountToCents, formatMoney, getOptionsPopupPosition, UNCATEGORIZED_COLOR, UNCATEGORIZED_TITLE } from "../utils"
-import { MoreOptionButton } from "./Input"
+import { amountToCents, formatMoney, UNCATEGORIZED_COLOR, UNCATEGORIZED_TITLE } from "../utils"
+import { DropdownMenu, type DropdownMenuItem } from "./DropdownMenu"
 import type { Expense } from "../api/types/expense"
 import { cardLabel } from "../api/types/card"
 import { PaymentMethodBadge } from "./PaymentMethodBadge"
@@ -82,17 +81,13 @@ export function BasicTable(props: BasicTableProps) {
 }
 
 export function ExpensesTable(props: ExpensesTableProps) {
-    const [selectedExpense, setSelectedExpense] = useState<Expense | null>();
-    const [showMoreOptionsModal, setShowMoreOptionsModal] = useState(false);
-    const [moreOptionsModalCoordinates, setMoreOptionsModalCoordinates] = useState([0, 0]);
-
-    function handleMoreOptionsButton(e: React.MouseEvent, expense: Expense) {
-        const [calcX, calcY] = getOptionsPopupPosition(e);
-
-        document.body.classList.add("overflow-hidden");
-        setSelectedExpense(expense);
-        setMoreOptionsModalCoordinates([calcX, calcY]);
-        setShowMoreOptionsModal(true);
+    // Only the actions the page passed: Editar, then Excluir last (red), with a divider between them.
+    function menuItems(expense: Expense): DropdownMenuItem[] {
+        const items: DropdownMenuItem[] = [];
+        if (props.onEditClick) { const onEdit = props.onEditClick; items.push({ label: "Editar", icon: <Edit size={16} />, onSelect: () => onEdit(expense) }); }
+        if (props.onEditClick && props.onDeleteClick) items.push("separator");
+        if (props.onDeleteClick) { const onDelete = props.onDeleteClick; items.push({ label: "Excluir", icon: <Trash size={16} />, destructive: true, onSelect: () => onDelete(expense) }); }
+        return items;
     }
 
     return (
@@ -110,54 +105,6 @@ export function ExpensesTable(props: ExpensesTableProps) {
 
             </div>
 
-
-            {showMoreOptionsModal ?
-                <>
-                    <div
-                        className={`fixed overflow-hidden inset-0 z-999 bg-slate-900/2`}
-                        onClick={() => {
-                            setSelectedExpense(null);
-                            setShowMoreOptionsModal(false);
-                            document.body.classList.remove("overflow-hidden");
-                        }}
-                    />
-
-                    <div
-                        className={`fixed flex flex-col rounded-3xl w-40 bg-white z-999 border-1 border-slate-200 shadow-lg`}
-                        style={{ left: moreOptionsModalCoordinates[0], top: moreOptionsModalCoordinates[1] }}
-                    >
-                        <button
-                            className="flex items-center gap-2 border-b-1 px-4 py-2 border-slate-200 rounded-t-3xl hover:bg-slate-200/30 hover:cursor-pointer"
-                            onClick={() => {
-                                if (props.onEditClick && selectedExpense) {
-                                    props.onEditClick(selectedExpense);
-                                    setSelectedExpense(undefined);
-                                    setShowMoreOptionsModal(false);
-                                    document.body.classList.remove("overflow-hidden");
-                                }
-                            }}
-                        >
-                            <Edit size={16} />
-                            Editar
-                        </button>
-
-                        <button
-                            className="flex items-center gap-2 text-red-600 px-4 py-2 rounded-b-3xl hover:bg-slate-200/30 hover:cursor-pointer"
-                            onClick={() => {
-                                if (props.onDeleteClick && selectedExpense) {
-                                    props.onDeleteClick(selectedExpense);
-                                    setSelectedExpense(undefined);
-                                    setShowMoreOptionsModal(false);
-                                    document.body.classList.remove("overflow-hidden");
-                                }
-                            }}
-                        >
-                            <Trash size={16} />
-                            Deletar
-                        </button>
-                    </div>
-                </>
-            : null}
 
             {props.data?.map((expense, index) => {
                 const categoryColor = `#${expense.category?.color ?? UNCATEGORIZED_COLOR}`;
@@ -216,7 +163,7 @@ export function ExpensesTable(props: ExpensesTableProps) {
                                 <span className="font-semibold text-sm text-red-600 whitespace-nowrap">
                                     {amountText}
                                 </span>
-                                {hasOptions ? <MoreOptionButton label={`Mais opções para ${expense.title}`} onClick={(e) => handleMoreOptionsButton(e, expense)} /> : null}
+                                {hasOptions ? <DropdownMenu label={`Mais opções para ${expense.title}`} items={menuItems(expense)} /> : null}
                             </div>
                         </div>
 
@@ -264,7 +211,7 @@ export function ExpensesTable(props: ExpensesTableProps) {
                                 </span>
                             </div>
 
-                            {hasOptions ? <MoreOptionButton label={`Mais opções para ${expense.title}`} onClick={(e) => handleMoreOptionsButton(e, expense)} /> : null}
+                            {hasOptions ? <DropdownMenu label={`Mais opções para ${expense.title}`} items={menuItems(expense)} /> : null}
                         </div>
                     </div>
                 )

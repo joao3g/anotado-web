@@ -35,8 +35,10 @@ export function Modal(props: ModalProps) {
         openModals.push(id);
 
         const dialog = dialogRef.current;
-        // First field when there is one (forms); otherwise the dialog itself, so a confirm dialog never starts on "Deletar".
-        const firstField = dialog?.querySelector<HTMLElement>("[data-autofocus], input:not([type=hidden]), select, textarea");
+        // A marked element first (e.g. "Cancelar" in a delete dialog), then the first field (forms),
+        // otherwise the dialog itself: a confirm dialog never starts on the red button.
+        const firstField = dialog?.querySelector<HTMLElement>("[data-autofocus]")
+            ?? dialog?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea");
         (firstField ?? dialog)?.focus();
 
         function handleKeyDown(event: KeyboardEvent) {
@@ -75,7 +77,9 @@ export function Modal(props: ModalProps) {
         "aria-labelledby": titleId,
         "aria-describedby": props.description ? descriptionId : undefined,
         tabIndex: -1,
-        className: `flex flex-col gap-4 bg-white p-6 rounded-2xl w-[calc(100%-2rem)] ${props.size === "md" ? "max-w-md" : "max-w-xl"} max-h-[90dvh] overflow-y-auto outline-none`,
+        // Phones: a bottom sheet (full width, rounded top, slides up), easier to reach with a thumb.
+        // From sm up: the centered card, as before.
+        className: `flex flex-col gap-4 bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] w-full rounded-t-2xl animate-sheet-in border-t-1 border-slate-200 sm:border-0 sm:pb-6 sm:w-[calc(100%-2rem)] sm:rounded-2xl sm:animate-none ${props.size === "md" ? "sm:max-w-md" : "sm:max-w-xl"} max-h-[90dvh] overflow-y-auto outline-none`,
     };
 
     const closeButton = (
@@ -114,7 +118,7 @@ export function Modal(props: ModalProps) {
 
     return (
         <div
-            className="fixed inset-0 z-900 bg-black/60 flex items-center justify-center"
+            className="fixed inset-0 z-900 bg-black/60 flex items-end sm:items-center justify-center"
             // mousedown, not click: selecting text in a field and releasing outside must not close the form.
             onMouseDown={(event) => {
                 if (props.closeOnBackdrop && event.target === event.currentTarget) props.onClose();

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EmptyState } from '../components/EmptyState';
 import { useQuery } from '@tanstack/react-query';
 import { Circle, Pencil, Plus, Repeat, XCircle } from 'lucide-react';
 import type { Recurrence } from '../api/types/recurrence';
@@ -355,21 +356,14 @@ export default function Main() {
                                         })}
                                     </div>
                                     :
-                                    <div className="flex flex-col gap-4 justify-center items-center py-12">
-                                        <div className="flex items-center justify-center size-16 bg-neutral-100/60 rounded-full text-neutral-500">
-                                            <Repeat size={24} />
-                                        </div>
-
-                                        <span className="text-lg font-[600]">
-                                            {filter === "ACTIVE" ? "Nenhuma recorrência ativa" : "Nenhuma recorrência encerrada"}
-                                        </span>
-
-                                        <span className="text-sm text-center w-full md:w-2/5">
-                                            {filter === "ACTIVE" ?
-                                                "Cadastre compras parceladas, aluguel ou assinaturas uma vez só. Cada parcela aparece em Despesas no mês do vencimento."
-                                                : "Recorrências que terminaram ou foram canceladas aparecem aqui."}
-                                        </span>
-                                    </div>
+                                    <EmptyState
+                                        framed={false}
+                                        icon={<Repeat size={24} />}
+                                        title={filter === "ACTIVE" ? "Nenhuma recorrência ativa" : "Nenhuma recorrência encerrada"}
+                                        description={filter === "ACTIVE" ?
+                                            "Cadastre compras parceladas, aluguel ou assinaturas uma vez só. Cada parcela aparece em Despesas no mês do vencimento."
+                                            : "Recorrências que terminaram ou foram canceladas aparecem aqui."}
+                                    />
                                 }
                             </CardSkeleton>
                         </div>

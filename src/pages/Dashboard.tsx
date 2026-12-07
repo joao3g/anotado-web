@@ -1,4 +1,5 @@
 import { CardSkeleton } from '../components/CardSkeleton';
+import { EmptyState } from '../components/EmptyState';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { ExpensesVsIncomesBarChart } from '../components/charts/BarChart';
 import type { Expense, ExpenseSummarized } from '../api/types/expense';
@@ -571,22 +572,17 @@ export default function Main() {
                             :
 
                             <div className="col-span-full">
-                                <CardSkeleton>
-                                    <div className="flex flex-col gap-4 justify-center items-center py-12">
-                                        <div className="flex items-center justify-center size-16 bg-neutral-100/60 rounded-full text-neutral-500">
-                                            <CalendarOff size={24} />
-                                        </div>
-
-                                        <span className="text-lg font-[600] text-center">{`Nada lançado em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}</span>
-
-                                        <span className="text-sm text-center text-neutral-600">Adicione uma despesa ou entrada, ou troque o mês no topo.</span>
-
+                                <EmptyState
+                                    icon={<CalendarOff size={24} />}
+                                    title={`Nada lançado em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`}
+                                    description="Adicione uma despesa ou entrada, ou troque o mês no topo."
+                                    actions={
                                         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-max">
                                             <Button variant="primary" onClick={() => setAddModal("expense")}><span className="whitespace-nowrap">Adicionar despesa</span></Button>
                                             <Button variant="secondary" onClick={() => setAddModal("income")}><span className="whitespace-nowrap">Adicionar entrada</span></Button>
                                         </div>
-                                    </div>
-                                </CardSkeleton>
+                                    }
+                                />
                             </div>
                 }
             </div>

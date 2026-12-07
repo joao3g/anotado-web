@@ -21,6 +21,14 @@
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
 
+  /* Dialogs on phones: the bottom sheet slides up */
+  --animate-sheet-in: sheet-in 200ms ease-out;
+
+  @keyframes sheet-in {
+    from { transform: translateY(24px); opacity: 0.6; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
   @keyframes toast-progress {
     from { transform: scaleX(1); }
     to { transform: scaleX(0); }
@@ -106,7 +114,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-toast-in { animation: none; }
+  .animate-toast-in, .animate-sheet-in { animation: none; }
 }
 
 /* Default text color: Ink instead of pure black */

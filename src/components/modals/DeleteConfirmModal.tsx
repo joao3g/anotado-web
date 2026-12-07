@@ -9,13 +9,13 @@ type ConfirmActionProps = {
     // Awaited: while it runs both buttons are disabled, so a double tap can't delete twice.
     onDelete: () => Promise<void> | void
     onClose: () => void
-    confirmLabel?: string // Red button text. Default "Deletar".
+    confirmLabel?: string // Red button text. Default "Excluir".
     pendingLabel?: string // Red button text while it runs. Default "Excluindo...".
     cancelLabel?: string // Default "Cancelar". Change it when the action itself is a "cancel" (e.g. a recurrence).
 }
 
 // Nothing typed here, so a tap outside may close it (same as "Cancelar").
-// Focus starts on the dialog itself, never on the red button: Enter by mistake does not delete.
+// Focus starts on the safe button ("Cancelar"), never on the red one: Enter by mistake does not delete.
 export default function Main(props: ConfirmActionProps) {
     const [deleting, setDeleting] = useState(false);
 
@@ -44,11 +44,11 @@ export default function Main(props: ConfirmActionProps) {
         >
             <div className="flex flex-row justify-end gap-x-3">
                 <div>
-                    <Button variant="secondary" type="button" onClick={props.onClose} disabled={deleting}>{props.cancelLabel ?? "Cancelar"}</Button>
+                    <Button variant="secondary" type="button" onClick={props.onClose} disabled={deleting} autoFocusInModal>{props.cancelLabel ?? "Cancelar"}</Button>
                 </div>
 
                 <div>
-                    <Button variant="danger" type="button" onClick={handleDelete} disabled={deleting}>{deleting ? props.pendingLabel ?? "Excluindo..." : props.confirmLabel ?? "Deletar"}</Button>
+                    <Button variant="danger" type="button" onClick={handleDelete} disabled={deleting}>{deleting ? props.pendingLabel ?? "Excluindo..." : props.confirmLabel ?? "Excluir"}</Button>
                 </div>
             </div>
         </Modal>
