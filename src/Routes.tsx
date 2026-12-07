@@ -5,6 +5,7 @@ import ExpensesPage from "./pages/Expenses";
 import CategoriesPage from "./pages/Categories";
 import RecurrencesPage from "./pages/Recurrences";
 import CardsPage from "./pages/Cards";
+import InvoiceCheckPage from "./pages/InvoiceCheck";
 import Dashboard from "./pages/Dashboard";
 import ComponentsPage from "./pages/Components";
 import RegisterPage from "./pages/Register";
@@ -99,6 +100,11 @@ export const router = createBrowserRouter([
                 loader: cardsLoader(queryClient),
                 path: "/cards",
                 element: <CardsPage />,
+            },
+            {
+                loader: cardsLoader(queryClient),
+                path: "/cards/:id/invoice-check",
+                element: <InvoiceCheckPage />,
             },
             {
                 loader: categoriesLoader(queryClient),

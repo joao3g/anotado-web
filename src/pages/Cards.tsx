@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { useLoaderData } from "react-router";
+import { useLoaderData, useNavigate } from "react-router";
 import { isAxiosError } from 'axios';
 import { MoreOptionButton } from '../components/Input';
 import { Button } from '../components/Button';
@@ -13,7 +13,6 @@ import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { useDate } from '../hooks/useDate';
 import type { Card } from '../api/types/card';
 import { AddOrEditCardModal } from '../components/modals/AddOrEditCardModal';
-import { InvoiceCheckModal } from '../components/modals/InvoiceCheckModal';
 import { deleteCard } from '../api/services/card.service';
 import { cardsQuery } from '../queries/cards';
 import { CardIcon } from '../components/Icon';
@@ -27,13 +26,13 @@ export default function Main() {
     }>();
 
     const { addToast } = useToast();
+    const navigate = useNavigate();
 
     const { currentDate } = useDate();
     const [selectedCard, setSelectedCard] = useState<Card>();
 
     const [addOrEditModalOpen, setAddOrEditModalOpen] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-    const [invoiceCheckModalOpen, setInvoiceCheckModalOpen] = useState(false);
     const [showMoreOptionsModal, setShowMoreOptionsModal] = useState(false);
     const [moreOptionsModalCoordinates, setMoreOptionsModalCoordinates] = useState([0, 0]);
 
@@ -132,8 +131,8 @@ export default function Main() {
                         <button
                             className="flex items-center gap-2 whitespace-nowrap border-b-1 px-4 py-2 border-slate-200 hover:bg-slate-200/30 hover:cursor-pointer"
                             onClick={() => {
-                                setInvoiceCheckModalOpen(true);
                                 setShowMoreOptionsModal(false);
+                                if (selectedCard) navigate(`/cards/${selectedCard.id}/invoice-check`);
                             }}
                         >
                             <FileSearch size={16} />
@@ -162,16 +161,6 @@ export default function Main() {
                     }}
                     onSuccess={handleAddOrEdit}
                     data={selectedCard}
-                />
-                : null}
-
-            {invoiceCheckModalOpen && selectedCard ?
-                <InvoiceCheckModal
-                    card={selectedCard}
-                    onClose={() => {
-                        setInvoiceCheckModalOpen(false);
-                        setSelectedCard(undefined);
-                    }}
                 />
                 : null}
 
