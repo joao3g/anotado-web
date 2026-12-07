@@ -51,6 +51,8 @@ export default function Main() {
     const cards = queries[1].data;
 
     const isLoadingExpenses = queries[0].isPending;
+    // Failed: the totals are unknown. Showing R$ 0,00 would be a wrong number.
+    const expensesFailed = queries[0].isError;
 
     // Invoice of the selected month: expenses are already filtered by dueDate (the invoice date) on the backend.
     // Summed in integer cents, so no float rounding.
@@ -214,6 +216,15 @@ export default function Main() {
                     </span>
                     : null}
 
+                {expensesFailed ?
+                    <div className="flex flex-wrap items-center justify-between gap-3 w-full mb-4 px-4 py-3 rounded-2xl bg-orange-50 border-1 border-orange-200 text-sm text-orange-700">
+                        <span>Não foi possível carregar os valores das faturas deste mês. Seus dados estão salvos.</span>
+                        <button type="button" className="font-[600] cursor-pointer hover:underline disabled:opacity-50" disabled={queries[0].isFetching} onClick={() => queries[0].refetch()}>
+                            {queries[0].isFetching ? "Carregando..." : "Tentar novamente"}
+                        </button>
+                    </div>
+                    : null}
+
                 <div
                     className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 w-full"
                 >
@@ -235,7 +246,7 @@ export default function Main() {
                                                     <span className="text-[11px]/3 text-neutral-600">
                                                         {card.lastFourDigits ? `•••• ${card.lastFourDigits} · ` : null}Fecha dia {card.closingDay} · vence dia {card.dueDay}
                                                     </span>
-                                                    {isLoadingExpenses ?
+                                                    {expensesFailed ? <span className="text-[11px]/3 text-neutral-600">— transações</span> : isLoadingExpenses ?
                                                         <LoadingSkeleton className="h-3 w-16 rounded-lg mt-1" />
                                                         :
                                                         <span className="text-[11px]/3 text-neutral-600">
@@ -248,7 +259,7 @@ export default function Main() {
                                             <MoreOptionButton onClick={(e) => handleMoreOptionsButton(e, card)} />
                                         </div>
 
-                                        {isLoadingExpenses ?
+                                        {expensesFailed ? <span className="font-[600] text-2xl text-neutral-400" aria-label="Valor indisponível">—</span> : isLoadingExpenses ?
                                             <LoadingSkeleton className="h-8 w-32 rounded-lg" />
                                             :
                                             <span className="font-[600] text-2xl">{formatMoney(String(invoice.totalCents))}</span>

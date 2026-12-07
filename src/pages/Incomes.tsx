@@ -9,6 +9,7 @@ import DeleteModal from '../components/modals/DeleteConfirmModal';
 import { deleteIncome } from '../api/services/income.service';
 import { useToast } from '../hooks/useToast';
 import { amountToCents, formatMoney, getOptionsPopupPosition } from '../utils';
+import { LoadError } from '../components/LoadError';
 import { CardSkeleton } from '../components/CardSkeleton';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { useDate } from '../hooks/useDate';
@@ -131,7 +132,7 @@ export default function Main() {
                         </span>
                         {query.isPending ?
                             <LoadingSkeleton className="h-4 w-64 rounded-lg my-1" />
-                            :
+                            : query.isError ? null :
                             <span className="text-sm/6 text-neutral-600">
                                 {`${incomes?.length} fonte(s) de entrada · ${formatMoney(String(incomesTotalCents))} esse mês`}
                             </span>
@@ -171,6 +172,11 @@ export default function Main() {
                                 </CardSkeleton>
                             </div>
                         )
+                        :
+                        query.isError ?
+                            <div className="col-span-full">
+                                <LoadError title="Não foi possível carregar suas entradas" retrying={query.isFetching} onRetry={() => query.refetch()} />
+                            </div>
                         :
                         incomes?.length ?
                             incomes.map((income, index) =>

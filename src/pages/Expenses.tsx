@@ -10,7 +10,7 @@ import { deleteExpense } from '../api/services/expense.service';
 import { amountToCents, formatMoney, PAYMENT_METHOD_MAP, UNCATEGORIZED_TITLE } from '../utils';
 import { CardSkeleton } from '../components/CardSkeleton';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
-import { Badge } from '../components/Badge';
+import { LoadError } from '../components/LoadError';
 import { ExpensesTable } from '../components/Table';
 import { useDate } from '../hooks/useDate';
 import { useQuery } from '@tanstack/react-query';
@@ -91,13 +91,8 @@ export default function Main() {
     const [addModalOpen, setAddModalOpen] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [search, setSearch] = useState("");
-    // The search runs on Enter. The table is computed from the data on each render, so a refetch keeps the filter.
-    const [appliedSearch, setAppliedSearch] = useState("");
-    const tableData = handleTableData(filterExpenses(query.data, appliedSearch));
-
-    function handleSearch() {
-        setAppliedSearch(search);
-    }
+    // Filters as the user types: the month's expenses are already loaded.
+    const tableData = handleTableData(filterExpenses(query.data, search));
 
     function handleAddOrEdit() {
         setSelectedExpense(undefined);
@@ -151,7 +146,7 @@ export default function Main() {
                         </span>
                         {query.isPending ?
                             <LoadingSkeleton className="h-4 w-56 rounded-lg my-1" />
-                            :
+                            : query.isError ? null :
                             <span className="text-sm/6 text-neutral-600">
                                 {`${query.data?.length} transações esse mês · ${formatMoney(String(expensesTotalCents))}`}
                             </span>
@@ -178,6 +173,11 @@ export default function Main() {
                             <ExpensesTableSkeleton />
                         </div>
                         :
+                        query.isError ?
+                            <div className="w-full">
+                                <LoadError title="Não foi possível carregar suas despesas" retrying={query.isFetching} onRetry={() => query.refetch()} />
+                            </div>
+                        :
                         query.data?.length ?
                             <div className="w-full">
                                 <CardSkeleton padding={{ left: 0, right: 0 }}>
@@ -185,30 +185,20 @@ export default function Main() {
                                         <div className="w-full md:w-80">
                                             <SearchInput
                                                 placeholder="Buscar por despesas..."
+                                                aria-label="Buscar despesas"
+                                                value={search}
                                                 onChange={(e) => setSearch(e.target.value)}
-                                                onKeyDown={(e) => e.key === "Enter" ? handleSearch() : null}
                                             />
                                         </div>
 
-                                        <Badge variant="default">
-                                            <span className="font-bold">
-                                                {currentDate.toLocaleDateString("pt-BR", { month: "long" })[0].toUpperCase() + currentDate.toLocaleDateString("pt-BR", { month: "long" }).slice(1)}
-                                            </span>
-                                        </Badge>
-
-                                        <Badge variant="default">
-                                            <span className="font-bold">
-                                                {currentDate.toLocaleDateString("pt-BR", { year: "numeric" })}
-                                            </span>
-                                        </Badge>
-
-                                        <Badge variant="default">
-                                            <span className="font-bold">
-                                                Todas as categorias
-                                            </span>
-                                        </Badge>
                                     </div>
 
+                                    {search && !tableData?.length ?
+                                        <div className="flex flex-col items-center gap-2 py-10 px-4 text-center">
+                                            <span className="text-sm text-neutral-600">{`Nenhuma despesa encontrada para "${search}".`}</span>
+                                            <button type="button" className="text-sm text-brand font-[600] cursor-pointer hover:underline" onClick={() => setSearch("")}>Limpar busca</button>
+                                        </div>
+                                        :
                                     <div>
                                         <ExpensesTable
                                             data={tableData}
@@ -222,6 +212,7 @@ export default function Main() {
                                             }}
                                         />
                                     </div>
+                                    }
                                 </CardSkeleton>
                             </div>
                             :
