@@ -97,6 +97,16 @@ export const PAYMENT_METHOD_TO_COLOR_MAP = {
 export const UNCATEGORIZED_TITLE = "Sem categoria";
 export const UNCATEGORIZED_COLOR = "A3A3A3";
 
+// True when `date` is in this month (local time, same as the month picker).
+export const isCurrentMonth = (date: Date) => {
+    const today = new Date();
+    return date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth();
+};
+
+// "YYYY-MM-DD" (an API date) -> a Date in the middle of that month, for the month picker.
+// Built from the string: new Date("YYYY-MM-DD") is UTC midnight, which in Brazil (UTC-3) is the day before.
+export const monthOfDateString = (date: string) => new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, 13);
+
 // Brazilian phone for display: "11912345678" -> "(11) 91234-5678", "1132345678" -> "(11) 3234-5678".
 // Also used while typing (partial numbers). Stored and sent as digits only.
 export const formatPhone = (digits: string) => {

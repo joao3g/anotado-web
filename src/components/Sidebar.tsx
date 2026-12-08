@@ -4,34 +4,19 @@ import {
     BanknoteArrowUp,
     Plus,
     Tags,
-    Users,
     Repeat,
     CreditCard
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { useAuth } from "../hooks/useAuth";
-import { useLocation, useNavigate } from "react-router";
-import { useState } from "react";
+import { useIsDesktop } from "../hooks/useIsDesktop";
 import { AddOrEditExpenseModal } from "./modals/AddOrEditExpenseModal";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { invalidateAfterExpenseChange } from "../queries/expenses";
-import { MonthSelector } from "./MonthSelector";
+import { BackToCurrentMonth, MonthSelector } from "./MonthSelector";
 import { AccountMenu } from "./AccountMenu";
-
-// The current page is marked with aria-current, not `disabled`: a disabled button is skipped by the keyboard
-// and announced as "unavailable" by screen readers.
-function SidebarButton({ active, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { active: boolean }) {
-    return (
-        <button
-            type="button"
-            aria-current={active ? "page" : undefined}
-            className={`px-4 py-2 font-[400] rounded-full cursor-pointer w-full focus-visible:outline-2 focus-visible:outline-brand ${active ? "bg-brand/10 text-brand" : "text-neutral-600 bg-transparent hover:text-ink hover:bg-neutral-100/70"}`}
-            {...props}
-        >
-            {props.children}
-        </button>
-    )
-}
 
 const NAV_ITEMS = [
     { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -42,37 +27,65 @@ const NAV_ITEMS = [
     { path: "/categories", label: "Categorias", icon: Tags },
 ];
 
-// Pages where the floating "+" (new expense) is the main action. Elsewhere each page has its own main button.
-const FLOATING_ADD_PATHS = ["/dashboard", "/expenses"];
+// Pages where adding an expense is the main action: the floating "+" (phones) and a filled sidebar button (desktop).
+// Elsewhere each page has its own main button, so the sidebar one is outline (one filled button per screen).
+const EXPENSE_FIRST_PATHS = ["/dashboard", "/expenses"];
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 type SidebarProps = {
     // Drawer state on small screens (< lg). On lg and up the sidebar is always visible.
     open: boolean
     onClose: () => void
     // Used by the swipe gesture (useDrawerSwipe) to move them while dragging
-    navRef?: React.Ref<HTMLElement>
+    navRef?: React.RefObject<HTMLElement | null>
     backdropRef?: React.Ref<HTMLDivElement>
 }
 
 export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
     const [expenseModalOpen, setExpenseModalOpen] = useState(false);
-
-    const authContext = useAuth();
-
-    const navigate = useNavigate();
+    const { user } = useAuth();
     const { pathname } = useLocation();
+    const isDesktop = useIsDesktop();
+    // Below lg the sidebar is a drawer: a modal dialog while open, out of the Tab order while closed (it is off screen).
+    const drawerOpen = !isDesktop && props.open;
+    const drawerClosed = !isDesktop && !props.open;
+    // Latest onClose without re-running the effect below (AppLayout passes a new function on every render,
+    // and re-running it would pull focus back to the first link while the user is moving around the drawer).
+    const onCloseRef = useRef(props.onClose);
+    useEffect(() => { onCloseRef.current = props.onClose; });
 
-    function logout() {
-        props.onClose();
-        navigate("/");
-        authContext.logout();
-    }
+    // Drawer open: focus moves in, Tab stays inside, Esc closes. (AppLayout returns focus to the menu button.)
+    useEffect(() => {
+        const nav = navRef?.current;
+        if (!drawerOpen || !nav) return;
 
-    // Navigates and closes the mobile drawer.
-    function goTo(path: string) {
-        props.onClose();
-        navigate(path);
-    }
+        // Visible elements only: the desktop "Adicionar despesa" and month control are hidden on phones.
+        const visibleFocusable = () => [...nav.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(element => element.offsetParent !== null);
+        visibleFocusable()[0]?.focus();
+
+        function handleKeyDown(event: KeyboardEvent) {
+            // A form or the report dialog opened from the drawer handles its own keys.
+            if (!nav || document.querySelector("[role=dialog][aria-modal=true]:not(nav)")) return;
+
+            if (event.key === "Escape") {
+                event.preventDefault();
+                onCloseRef.current();
+                return;
+            }
+
+            if (event.key === "Tab") {
+                const focusable = visibleFocusable();
+                if (!focusable.length) return;
+                const first = focusable[0], last = focusable[focusable.length - 1];
+                if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+                else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+            }
+        }
+
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, [drawerOpen, navRef]);
 
     function openExpenseModal() {
         props.onClose();
@@ -83,6 +96,8 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
         setExpenseModalOpen(false);
         invalidateAfterExpenseChange(); // Also the Dashboard charts, which this used to skip
     }
+
+    const expenseFirst = EXPENSE_FIRST_PATHS.includes(pathname);
 
     return (
         <>
@@ -104,69 +119,73 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
             />
 
             {/* Mobile only: floating "add expense" button, on the pages where adding an expense is the main action */}
-            {FLOATING_ADD_PATHS.includes(pathname) ?
-            <button
-                type="button"
-                aria-label="Adicionar despesa"
-                className="lg:hidden fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 flex justify-center items-center size-14 rounded-full cursor-pointer text-brand-cream bg-brand shadow-brand/25 shadow-lg"
-                onClick={openExpenseModal}
-            >
-                <Plus size={24} strokeWidth={2.5} />
-            </button>
-            : null}
+            {expenseFirst ?
+                <button
+                    type="button"
+                    aria-label="Adicionar despesa"
+                    className="lg:hidden fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 flex justify-center items-center size-14 rounded-full cursor-pointer text-brand-cream bg-brand shadow-brand/25 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    onClick={openExpenseModal}
+                >
+                    <Plus size={24} strokeWidth={2.5} />
+                </button>
+                : null}
 
             <nav
                 ref={navRef}
-                className={`fixed inset-y-0 left-0 z-50 flex flex-col justify-between items-center w-70 h-dvh overflow-y-auto bg-white border-r-1 border-slate-200 transition-transform duration-200 lg:translate-x-0 ${props.open ? "translate-x-0" : "-translate-x-full"}`}
+                aria-label="Menu principal"
+                role={drawerOpen ? "dialog" : undefined}
+                aria-modal={drawerOpen ? true : undefined}
+                inert={drawerClosed}
+                className={`fixed inset-y-0 left-0 z-50 flex flex-col justify-between w-70 max-w-[85vw] h-dvh overflow-y-auto bg-white border-r-1 border-slate-200 transition-transform duration-200 lg:translate-x-0 ${props.open ? "translate-x-0" : "-translate-x-full"}`}
             >
                 <div className="w-full">
-                    <div className="flex justify-start items-center gap-2 px-6 h-20 w-full mt-[env(safe-area-inset-top)]">
+                    {/* Logo, name and the family (context, not an action): one line, cut with "…" when long. */}
+                    <div className="flex items-center gap-3 px-6 h-20 w-full mt-[env(safe-area-inset-top)]">
                         <Icon />
-                        <span className="text-ink text-[16px] font-[600]">Anotado</span>
+                        <div className="flex flex-col min-w-0">
+                            <span className="text-ink text-[16px] font-[600]">Anotado</span>
+                            {user?.group?.title ?
+                                <span className="text-xs text-neutral-600 truncate" title={user.group.title}>{user.group.title}</span>
+                                : null}
+                        </div>
                     </div>
 
-                    {/* Hidden below lg: the floating "+" button adds expenses there */}
+                    {/* Hidden below lg: the floating "+" adds expenses there (on Dashboard and Despesas) */}
                     <div className="hidden lg:block px-6 py-2">
-                        <Button variant="primary" onClick={openExpenseModal}>
-                            <div className="flex items-center gap-2">
-                                <Plus size={16} strokeWidth={3} />
-                                <span>Adicionar despesa</span>
-                            </div>
+                        <Button variant={expenseFirst ? "primary" : "outline"} onClick={openExpenseModal}>
+                            <Plus size={16} strokeWidth={3} />
+                            Adicionar despesa
                         </Button>
                     </div>
 
-                    {/* Hidden below lg: the top bar has the same month selector */}
-                    <div className="hidden lg:block">
+                    {/* Hidden below lg: the top bar has the same month control */}
+                    <div className="hidden lg:flex flex-col items-center gap-1 px-4 pt-3 pb-1">
                         <MonthSelector />
+                        <BackToCurrentMonth />
                     </div>
 
-                    <div className="flex flex-col font-semibold py-4 px-4 gap-2">
-                        {NAV_ITEMS.map(item => (
-                            <SidebarButton key={item.path} active={pathname === item.path} onClick={() => goTo(item.path)}>
-                                <div className="flex gap-2 items-center">
-                                    <item.icon size={16} />
-                                    <span className="text-sm">{item.label}</span>
-                                </div>
-                            </SidebarButton>
-                        ))}
-                    </div>
+                    <ul className="flex flex-col gap-1 px-4 py-4">
+                        {NAV_ITEMS.map(item => {
+                            const active = pathname === item.path;
+                            return (
+                                <li key={item.path}>
+                                    {/* Real links: open in a new tab works, and screen readers hear "link, current page". */}
+                                    <Link
+                                        to={item.path}
+                                        aria-current={active ? "page" : undefined}
+                                        onClick={props.onClose}
+                                        className={`flex items-center gap-2 h-11 md:h-10 px-4 rounded-full text-sm focus-visible:outline-2 focus-visible:outline-brand ${active ? "bg-brand/10 text-brand font-[600]" : "text-neutral-600 hover:text-ink hover:bg-neutral-100"}`}
+                                    >
+                                        <item.icon size={16} />
+                                        {item.label}
+                                    </Link>
+                                </li>
+                            );
+                        })}
+                    </ul>
                 </div>
 
-                <div className="w-full">
-                    <div className="flex gap-2 m-4 p-4 border-1 border-slate-200 rounded-2xl bg-brand/5">
-                        <div className="flex justify-center items-center rounded-full size-8 bg-brand/10 text-brand">
-                            <Users size={16} />
-                        </div>
-
-                        <div className="flex flex-col">
-                            <span className="text-ink text-[12px] font-[500]">{authContext.user?.group?.title}</span>
-                            <span className="text-neutral-600 text-xs">{authContext.user?.group?.totalMembers} membro{authContext.user?.group?.totalMembers === 1 ? "" : "s"}</span>
-                        </div>
-                    </div>
-
-
-                    <AccountMenu onNavigate={goTo} onLogout={logout} />
-                </div>
+                <AccountMenu placement="sidebar" onBeforeNavigate={props.onClose} />
             </nav>
         </>
     )
