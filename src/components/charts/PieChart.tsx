@@ -1,5 +1,5 @@
 import { Pie, PieChart, Tooltip } from 'recharts';
-import { formatMoney } from '../../utils';
+import { formatMoney, formatShare } from '../../utils';
 import { Circle } from 'lucide-react';
 
 type CustomPieChartProps = {
@@ -12,76 +12,67 @@ type CustomPieChartProps = {
     caption?: {
         title: string
         description?: string
-        maxItems?: number
+        maxItems?: number // Legend lines; the rest is summed into one "Outros (n)" line
     }
 }
 
+const OTHERS_COLOR = "#A3A3A3";
+
 export function CustomPieChart(props: CustomPieChartProps) {
-    props.data.sort((a, b) => b.value - a.value);
+    // Sorts a copy: the caller's array may be shared (e.g. built from the query cache).
+    const data = [...props.data].sort((a, b) => b.value - a.value);
+    const total = data.reduce((acc, entry) => acc + entry.value, 0);
+
+    // Top items, then one "Outros" line with the rest, so the legend always adds up to the total.
+    const maxItems = props.caption?.maxItems ?? data.length;
+    const rest = data.length > maxItems ? data.slice(maxItems) : [];
+    const legend = [
+        ...data.slice(0, rest.length ? maxItems : data.length),
+        ...(rest.length ? [{ name: `Outros (${rest.length})`, value: rest.reduce((acc, entry) => acc + entry.value, 0), fill: OTHERS_COLOR }] : [])
+    ];
 
     // Layout: justify-start, so in a tall grid cell the legend stays right under the donut (no big gap between them).
-    const total = props.data.reduce((acc, data) => acc + data.value, 0);
-
-    // pt-BR format: "12,50%".
-    function formatPercent(cents: number) {
-        if (total === 0) return "0,00%";
-        return `${(cents * 100 / total).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
-    }
-
     return (
         <div className="flex flex-col gap-4 items-center w-full h-full justify-start">
-            <div className="flex flex-col items-center gap-4 w-full">
-                {props.caption ?
-                    <div className="flex justify-between w-full">
-                        <div className="flex flex-col">
-                            <span className="text-lg font-[700]">
-                                {props.caption.title}
-                            </span>
-                            <span className="text-xs text-neutral-600">
-                                {props.caption.description}
-                            </span>
-                        </div>
-                    </div>
-                    : null}
+            {props.caption ?
+                <div className="flex flex-col w-full">
+                    <span className="text-lg font-[700]">{props.caption.title}</span>
+                    <span className="text-xs text-neutral-600">{props.caption.description}</span>
+                </div>
+                : null}
 
-                <PieChart
-                    style={{ width: '60%', height: '100%', maxWidth: '500px', maxHeight: '80vh', aspectRatio: 1 }}
-                    responsive
-                >
-                    <Pie
-                        data={props.data}
-                        innerRadius="70%"
-                        outerRadius="100%"
-                    />
+            {/* The legend below has every value as text, so the drawing is hidden from screen readers. */}
+            <div className="relative w-full max-w-[220px] aspect-square" aria-hidden="true">
+                <PieChart style={{ width: '100%', height: '100%' }} responsive>
+                    <Pie data={data} dataKey="value" innerRadius="70%" outerRadius="100%" />
                     <Tooltip
                         contentStyle={{ borderRadius: 10, padding: 12 }}
-                        formatter={(value) => {
-                            if (typeof value === "number") {
-                                return formatMoney(String(value));
-                            }
-
-                            return value;
-                        }}
+                        formatter={(value) => typeof value === "number" ? formatMoney(String(value)) : value}
                     />
                 </PieChart>
+                {/* Total in the hole of the donut. pointer-events-none: the tooltip still works on the ring. */}
+                <div className="absolute inset-0 flex flex-col justify-center items-center pointer-events-none">
+                    <span className="text-[11px] text-neutral-600">Total</span>
+                    <span className="text-sm font-[700] text-ink whitespace-nowrap tabular-nums">{formatMoney(String(total))}</span>
+                </div>
             </div>
 
             {props.caption ?
-                <div className="flex flex-col gap-2 w-full">
-                    {
-                        props.data.slice(0, props.caption.maxItems).map((entry, index) => (
-                            <div key={`pie-${entry.name}-${index}`} className="flex justify-between items-center w-full">
-                                <div className="flex gap-2 items-center">
-                                    <Circle size={12} color={entry.fill} fill={entry.fill} />
-                                    <span className="text-xs font-[300]">{entry.name}</span>
-                                </div>
-
-                                <span className="text-xs font-semibold">{formatMoney(String(entry.value))} ({formatPercent(entry.value)})</span>
-                            </div>
-                        ))
-                    }
-                </div>
-            : null}
+                <ul className="flex flex-col gap-2 w-full">
+                    {legend.map(entry => (
+                        <li key={`pie-${entry.name}`} className="flex justify-between items-center gap-3 w-full">
+                            <span className="flex gap-2 items-center min-w-0">
+                                <Circle size={12} color={entry.fill} fill={entry.fill} className="shrink-0" aria-hidden="true" />
+                                <span className="text-xs truncate" title={entry.name}>{entry.name}</span>
+                            </span>
+                            <span className="text-xs font-semibold whitespace-nowrap tabular-nums">
+                                {formatMoney(String(entry.value))}
+                                <span className="font-[400] text-neutral-600">{` · ${formatShare(entry.value, total)}`}</span>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+                : null}
         </div>
     );
 }
