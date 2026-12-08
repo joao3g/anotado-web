@@ -85,7 +85,7 @@ export default function Main() {
                 : null}
 
             <div className="flex flex-col items-center w-full">
-                <div className="flex flex-col gap-3 md:flex-row md:justify-between md:items-center mb-4 w-full max-w-3xl self-start">
+                <div className="flex flex-col gap-3 md:flex-row md:justify-between md:items-center mb-4 w-full">
                     <div className="flex flex-col">
                         <span className="text-2xl md:text-3xl font-[600]">
                             Entradas
@@ -109,8 +109,8 @@ export default function Main() {
                         </div>}
                 </div>
 
-                {/* One list in one card (easier to compare than a grid of tall cards), as wide as a reading column. */}
-                <div className="w-full max-w-3xl self-start">
+                {/* One list in one card (easier to compare than a grid of tall cards). Full width, like the other data pages. */}
+                <div className="w-full">
                     {query.isPending ?
                         <CardSkeleton padding={{ left: 0, right: 0, top: 0, bottom: 0 }}>
                             {[0, 1, 2].map(index => (
