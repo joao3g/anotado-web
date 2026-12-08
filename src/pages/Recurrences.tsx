@@ -308,10 +308,7 @@ export default function Main() {
                                                                 </span>
                                                             </td>
                                                             <td className="py-3 px-3 align-middle">
-                                                                <div className="flex flex-col items-start gap-1">
-                                                                    <PaymentMethodBadge paymentMethod={recurrence.paymentMethod} card={recurrence.card} />
-                                                                    {recurrence.card ? <span className="text-[11px] text-neutral-600 whitespace-nowrap">{cardLabel(recurrence.card)}</span> : null}
-                                                                </div>
+                                                                <PaymentMethodBadge paymentMethod={recurrence.paymentMethod} card={recurrence.card} />
                                                             </td>
                                                             <td className="py-3 px-3 align-middle text-right text-sm font-semibold text-red-600 whitespace-nowrap tabular-nums">{`-${money(recurrence.amount)}`}</td>
                                                             <td className="py-3 px-3 align-middle"><Progress recurrence={recurrence} /></td>

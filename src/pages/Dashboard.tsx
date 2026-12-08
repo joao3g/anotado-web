@@ -12,7 +12,6 @@ import { ArrowDownRight, ArrowUpRight, CalendarOff, Download, Minus, TrendingDow
 import { useAuth } from '../hooks/useAuth';
 import { CustomPieChart } from '../components/charts/PieChart';
 import { PaymentMethodBar } from '../components/charts/PaymentMethodBar';
-import { DropdownMenu } from '../components/DropdownMenu';
 import { Button } from '../components/Button';
 import { BasicTable } from '../components/Table';
 import { useDate } from '../hooks/useDate';
@@ -218,20 +217,19 @@ function MonthTotalsTable(props: { data: BarChartRow[], className?: string }) {
     );
 }
 
+// Same shape and the same phone order (order-*) as the loaded page, so nothing jumps when the data arrives.
 function DashboardSkeleton() {
     return (
         <>
             {[0, 1, 2].map(index => (
-                <div key={`dashboard-card-skeleton-${index}`} className={index === 0 ? "col-span-2" : "col-span-1 md:col-span-2"}>
+                <div key={`dashboard-card-skeleton-${index}`} className={index === 0 ? "col-span-2 order-1 md:order-none" : `col-span-1 md:col-span-2 ${index === 1 ? "order-2" : "order-3"} md:order-none`}>
                     <CardSkeleton>
-                        <div className="flex justify-between items-center">
-                            <LoadingSkeleton className="size-10 rounded-full" />
-                            <LoadingSkeleton className="h-6 w-16 rounded-full" />
-                        </div>
-
-                        <div className="flex flex-col gap-2 mt-6">
-                            <LoadingSkeleton className="h-3 w-28 rounded-lg" />
-                            <LoadingSkeleton className="h-8 w-40 rounded-lg" />
+                        <LoadingSkeleton className="size-10 rounded-full" />
+                        {/* w-full + max-w: never wider than a half-width phone card */}
+                        <div className="flex flex-col gap-2 mt-4 md:mt-6">
+                            <LoadingSkeleton className="h-3 w-full max-w-28 rounded-lg" />
+                            <LoadingSkeleton className="h-8 w-full max-w-40 rounded-lg" />
+                            <LoadingSkeleton className="h-3 w-full max-w-36 rounded-lg" />
                         </div>
                     </CardSkeleton>
                 </div>
@@ -247,7 +245,7 @@ function DashboardSkeleton() {
                 </CardSkeleton>
             </div>
 
-            <div className="col-span-2">
+            <div className="col-span-2 order-5 md:order-none">
                 <CardSkeleton>
                     <div className="flex flex-col gap-2 mb-4">
                         <LoadingSkeleton className="h-5 w-40 rounded-lg" />
@@ -262,7 +260,7 @@ function DashboardSkeleton() {
                 </CardSkeleton>
             </div>
 
-            <div className="col-span-2 md:col-span-4">
+            <div className="col-span-2 md:col-span-4 order-4 md:order-none">
                 <CardSkeleton padding={{ left: 0, right: 0 }}>
                     <div className="flex flex-col gap-2 px-6 mb-3">
                         <LoadingSkeleton className="h-5 w-40 rounded-lg" />
@@ -287,7 +285,7 @@ function DashboardSkeleton() {
                 </CardSkeleton>
             </div>
 
-            <div className="col-span-2">
+            <div className="col-span-2 order-6 md:order-none">
                 <CardSkeleton>
                     <div className="flex flex-col gap-2 mb-4">
                         <LoadingSkeleton className="h-5 w-48 rounded-lg" />
@@ -297,6 +295,21 @@ function DashboardSkeleton() {
                     <div className="flex flex-col gap-2">
                         {[0, 1, 2].map(index => (
                             <LoadingSkeleton key={`dashboard-pie2-line-${index}`} className="h-3 w-full rounded-lg" />
+                        ))}
+                    </div>
+                </CardSkeleton>
+            </div>
+
+            {/* Phones: the months table (the bar chart is desktop only) */}
+            <div className="col-span-2 order-7 md:hidden">
+                <CardSkeleton>
+                    <div className="flex flex-col gap-2 mb-4">
+                        <LoadingSkeleton className="h-5 w-44 rounded-lg" />
+                        <LoadingSkeleton className="h-3 w-32 rounded-lg" />
+                    </div>
+                    <div className="flex flex-col gap-3">
+                        {[0, 1, 2, 3, 4].map(index => (
+                            <LoadingSkeleton key={`dashboard-months-line-${index}`} className="h-4 w-full rounded-lg" />
                         ))}
                     </div>
                 </CardSkeleton>
@@ -443,7 +456,8 @@ export default function Main() {
                     </span>
                 </div>
 
-                {/* Outline: the sidebar "Adicionar despesa" is the one filled button. Hidden on the error screen. */}
+                {/* Outline: the sidebar "Adicionar despesa" is the one filled button. Hidden on the error screen.
+                    Computers only: the CSV export is not offered on phones. */}
                 <div className={failedQueries.length > 0 ? "hidden" : "hidden md:block w-[180px] shrink-0"}>
                     <Button variant="outline" onClick={handleExportReport} disabled={!canExport}>
                         <Download size={16} />
@@ -451,15 +465,6 @@ export default function Main() {
                     </Button>
                 </div>
 
-                {/* Phones: no room for a second button in the header, so the export lives in a "⋯" menu. */}
-                {canExport ?
-                    <div className="md:hidden shrink-0">
-                        <DropdownMenu
-                            label="Mais opções do painel"
-                            items={[{ label: "Exportar relatório (CSV)", icon: <Download size={16} />, onSelect: handleExportReport }]}
-                        />
-                    </div>
-                    : null}
             </div>
             {/* Phones: 2 columns (Entradas | Despesas side by side), everything else full width, in the order
                 people ask: Saldo, Entradas/Despesas, Últimas despesas, categorias, forma de pagamento, meses.
@@ -537,7 +542,10 @@ export default function Main() {
                                             barGap={8}
                                             hidden
                                         />
-                                        <MonthTotalsTable data={incomesVsExpensesBarChartData} className="sr-only" />
+                                        {/* sr-only on a wrapper: a <table> ignores the 1px width of sr-only and made the whole page scroll sideways. */}
+                                        <div className="sr-only">
+                                            <MonthTotalsTable data={incomesVsExpensesBarChartData} />
+                                        </div>
                                     </CardSkeleton>
                                 </div>
 

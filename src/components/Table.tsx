@@ -141,12 +141,14 @@ export function ExpensesTable(props: ExpensesTableProps) {
 
                         return (
                             <tr key={expense.id} className="border-b-1 border-slate-200">
-                                <td className={CELL}>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-base font-[600] break-words">{expense.title}</span>
+                                {/* max-w-0 + w-full: this column gives up width first, and long text is cut ("…") instead of
+                                    making the row taller. Hover shows it all; the edit form has the full text. */}
+                                <td className={`${CELL} max-w-0 w-full`}>
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <span className="text-base font-[600] truncate min-w-0" title={expense.title}>{expense.title}</span>
                                         <RecurrenceBadge expense={expense} />
                                     </div>
-                                    {expense.description ? <span className="block text-[11px] text-neutral-600 break-words">{expense.description}</span> : null}
+                                    {expense.description ? <span className="block text-[11px] text-neutral-600 truncate" title={expense.description}>{expense.description}</span> : null}
                                 </td>
                                 <td className={CELL}>
                                     <span className="flex items-center gap-2 text-sm text-neutral-600">
@@ -155,10 +157,7 @@ export function ExpensesTable(props: ExpensesTableProps) {
                                     </span>
                                 </td>
                                 <td className={CELL}>
-                                    <div className="flex flex-col items-start gap-1">
-                                        <PaymentMethodBadge paymentMethod={expense.paymentMethod} card={expense.card} />
-                                        {expense.card ? <span className="text-[11px] text-neutral-600"><CardName card={expense.card} /></span> : null}
-                                    </div>
+                                    <PaymentMethodBadge paymentMethod={expense.paymentMethod} card={expense.card} />
                                 </td>
                                 <td className={`${CELL} text-sm text-neutral-600 whitespace-nowrap`}>{shortDay(expense.transactionDate)}</td>
                                 <td className={`${CELL} text-sm whitespace-nowrap`}>
