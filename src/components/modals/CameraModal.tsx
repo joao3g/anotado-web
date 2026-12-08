@@ -98,7 +98,7 @@ export function CameraModal(props: CameraModalProps) {
         <div className="fixed inset-0 z-900 flex flex-col bg-black text-snow pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             <div className="flex justify-between items-center h-14 px-4">
                 <span className="text-lg font-[600]">Tirar foto</span>
-                <button aria-label="Fechar" className="flex justify-center items-center size-10 rounded-full hover:bg-snow/10 cursor-pointer" onClick={props.onClose}>
+                <button type="button" aria-label="Fechar" className="flex justify-center items-center size-10 rounded-full hover:bg-snow/10 cursor-pointer" onClick={props.onClose}>
                     <X size={22} />
                 </button>
             </div>
@@ -144,7 +144,7 @@ export function CameraModal(props: CameraModalProps) {
                     :
                     <>
                         <div className="size-12" />
-                        <button
+                        <button type="button"
                             aria-label="Capturar foto"
                             className="flex justify-center items-center size-18 rounded-full bg-snow text-black border-4 border-snow/40 bg-clip-padding cursor-pointer disabled:opacity-40"
                             disabled={!live}
@@ -153,7 +153,7 @@ export function CameraModal(props: CameraModalProps) {
                             <Camera size={26} />
                         </button>
                         {canSwitch ?
-                            <button
+                            <button type="button"
                                 aria-label="Trocar câmera"
                                 className="flex justify-center items-center size-12 rounded-full bg-snow/10 hover:bg-snow/20 cursor-pointer"
                                 onClick={switchCamera}

@@ -80,7 +80,7 @@ export function PasswordInput({ label, error, hint, ...props }: Omit<CustomInput
                     aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
                     aria-pressed={visible}
                     title={visible ? "Ocultar senha" : "Mostrar senha"}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 flex justify-center items-center size-8 rounded-full text-neutral-500 hover:text-ink hover:bg-neutral-100 cursor-pointer focus-visible:outline-1 focus-visible:outline-brand"
+                    className="absolute right-0 md:right-1 top-1/2 -translate-y-1/2 flex justify-center items-center size-11 md:size-8 rounded-full text-neutral-500 hover:text-ink hover:bg-neutral-100 cursor-pointer focus-visible:outline-1 focus-visible:outline-brand"
                     onClick={() => setVisible(current => !current)}
                 >
                     {visible ? <EyeOff size={16} /> : <Eye size={16} />}
