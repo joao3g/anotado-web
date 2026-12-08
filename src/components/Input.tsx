@@ -5,11 +5,18 @@ interface CustomInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
     label: string;
     // Shown under the field in red, linked with aria-describedby, and the field is marked aria-invalid.
     error?: string;
+    // Gray help text under the field ("Mínimo de 8 caracteres."), also linked with aria-describedby.
+    hint?: string;
 }
 
 // Shared field look (shadcn style): 1px border, teal ring on focus, red border when invalid.
 // 44px tall on phones (touch target), 40px from md up. text-base on phones so iPhones don't zoom in.
 const FIELD = "w-full h-11 md:h-10 px-4 bg-white border-1 border-slate-200 rounded-full text-base md:text-sm text-ink placeholder:text-neutral-500 outline-none transition-shadow focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/25 aria-[invalid=true]:border-red-600 aria-[invalid=true]:ring-red-600/20 disabled:opacity-50 disabled:cursor-not-allowed";
+
+function FieldHint(props: { id: string, hint?: string }) {
+    if (!props.hint) return null;
+    return <span id={props.id} className="text-xs text-neutral-600">{props.hint}</span>;
+}
 
 function FieldError(props: { id: string, error?: string }) {
     if (!props.error) return null;
@@ -25,10 +32,12 @@ function errorProps(errorId: string, error: string | undefined, describedBy: str
 }
 
 // The label is linked to the field (htmlFor/id), so tapping it focuses the field and screen readers read it.
-export function Input({ label, error, ...props }: CustomInputProps) {
+export function Input({ label, error, hint, ...props }: CustomInputProps) {
     const generatedId = useId();
     const id = props.id ?? generatedId;
     const errorId = `${id}-error`;
+    const hintId = `${id}-hint`;
+    const describedBy = [props["aria-describedby"], hint ? hintId : undefined].filter(Boolean).join(" ") || undefined;
 
     return (
         <div className="flex flex-col gap-y-1 flex-1 w-full">
@@ -36,9 +45,10 @@ export function Input({ label, error, ...props }: CustomInputProps) {
             <input
                 {...props}
                 id={id}
-                {...errorProps(errorId, error, props["aria-describedby"])}
-                className={FIELD}
+                {...errorProps(errorId, error, describedBy)}
+                className={props.className ? `${FIELD} ${props.className}` : FIELD}
             />
+            <FieldHint id={hintId} hint={hint} />
             <FieldError id={errorId} error={error} />
         </div>
     )
@@ -46,11 +56,13 @@ export function Input({ label, error, ...props }: CustomInputProps) {
 
 // Password field with an eye button: hidden by default, shown only while the user turns it on.
 // type="button" so the eye never submits the form. autoComplete is kept for password managers.
-export function PasswordInput({ label, error, ...props }: Omit<CustomInputProps, "type">) {
+export function PasswordInput({ label, error, hint, ...props }: Omit<CustomInputProps, "type">) {
     const [visible, setVisible] = useState(false);
     const generatedId = useId();
     const id = props.id ?? generatedId;
     const errorId = `${id}-error`;
+    const hintId = `${id}-hint`;
+    const describedBy = [props["aria-describedby"], hint ? hintId : undefined].filter(Boolean).join(" ") || undefined;
 
     return (
         <div className="flex flex-col gap-y-1 flex-1 w-full">
@@ -59,7 +71,7 @@ export function PasswordInput({ label, error, ...props }: Omit<CustomInputProps,
                 <input
                     {...props}
                     id={id}
-                    {...errorProps(errorId, error, props["aria-describedby"])}
+                    {...errorProps(errorId, error, describedBy)}
                     type={visible ? "text" : "password"}
                     className={`${FIELD} pr-11`}
                 />
@@ -74,6 +86,7 @@ export function PasswordInput({ label, error, ...props }: Omit<CustomInputProps,
                     {visible ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
             </div>
+            <FieldHint id={hintId} hint={hint} />
             <FieldError id={errorId} error={error} />
         </div>
     )
