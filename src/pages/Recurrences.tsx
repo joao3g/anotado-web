@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { EmptyState } from '../components/EmptyState';
 import { useQuery } from '@tanstack/react-query';
-import { Circle, Pencil, Plus, Repeat, XCircle } from 'lucide-react';
+import { Ban, CheckCircle2, Circle, Edit, Plus, Repeat, XCircle } from 'lucide-react';
 import type { Recurrence } from '../api/types/recurrence';
 import { cancelRecurrence } from '../api/services/recurrence.service';
 import { recurrencesQuery, invalidateAfterRecurrenceChange } from '../queries/recurrences';
@@ -11,9 +11,12 @@ import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 import { CardSkeleton } from '../components/CardSkeleton';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import { LoadError } from '../components/LoadError';
+import { DropdownMenu } from '../components/DropdownMenu';
 import { useToast } from '../hooks/useToast';
 import { amountToCents, formatMoney, UNCATEGORIZED_COLOR, UNCATEGORIZED_TITLE } from '../utils';
 import { PaymentMethodBadge } from '../components/PaymentMethodBadge';
+import { cardLabel } from '../api/types/card';
 
 type Filter = "ACTIVE" | "ENDED";
 
@@ -25,34 +28,64 @@ const formatDate = (isoDate: string) => {
     return date.toLocaleDateString("pt-BR", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "UTC" });
 };
 
+// API money ("150.00", sometimes "150") -> "R$ 150,00", through integer cents.
+const money = (amount: string) => formatMoney(String(amountToCents(amount)));
+
+// Ended rows: icon + text, neutral (a canceled series is not an error).
 const STATUS_BADGE = {
-    ACTIVE: { label: "Ativa", variant: "success" },
-    FINISHED: { label: "Encerrada", variant: "default" },
-    CANCELED: { label: "Cancelada", variant: "danger" }
+    FINISHED: { label: "Encerrada", icon: <CheckCircle2 size={12} /> },
+    CANCELED: { label: "Cancelada", icon: <Ban size={12} /> }
 } as const;
+
+function StatusBadge({ recurrence }: { recurrence: Recurrence }) {
+    if (recurrence.status === "ACTIVE") return null;
+    const status = STATUS_BADGE[recurrence.status];
+    return <Badge variant="default"><span className="flex items-center gap-1">{status.icon}{status.label}</span></Badge>;
+}
+
+// "1 de 10 · faltam 9" with a thin bar; "Sem fim" for never-ending series.
+function Progress({ recurrence, remaining }: { recurrence: Recurrence, remaining?: "count" | "money" }) {
+    if (recurrence.totalInstallments === null) {
+        return <span className="flex items-center gap-1 text-xs text-neutral-600 whitespace-nowrap"><Repeat size={12} aria-hidden="true" /> Sem fim</span>;
+    }
+    const total = recurrence.totalInstallments;
+    const left = total - recurrence.pastCount;
+    const leftText = left <= 0 ? "" : remaining === "money" && recurrence.remainingAmount !== null
+        ? ` · faltam ${money(recurrence.remainingAmount)}`
+        : ` · faltam ${left}`;
+    return (
+        <div className="flex flex-col gap-1 min-w-0">
+            <div
+                role="progressbar"
+                aria-label={`Parcelas vencidas de ${recurrence.title}`}
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={recurrence.pastCount}
+                className="h-1.5 w-full max-w-32 rounded-full bg-neutral-100 overflow-hidden"
+            >
+                <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, recurrence.pastCount * 100 / total)}%` }} />
+            </div>
+            <span className="text-xs text-neutral-600 whitespace-nowrap">{`${recurrence.pastCount} de ${total}${leftText}`}</span>
+        </div>
+    );
+}
 
 function RecurrencesSkeleton() {
     return (
         <CardSkeleton padding={{ left: 0, right: 0 }}>
+            <div className="flex gap-2 px-4 md:px-6 pb-4 border-b-1 border-slate-200">
+                <LoadingSkeleton className="h-9 w-24 rounded-full" />
+                <LoadingSkeleton className="h-9 w-28 rounded-full" />
+            </div>
             <div className="flex flex-col">
                 {[0, 1, 2, 3].map(index => (
-                    <div
-                        key={`recurrences-skeleton-row-${index}`}
-                        className="flex justify-between items-center py-3 px-4 md:px-6 gap-6 border-b-1 border-slate-200 last:border-0"
-                    >
-                        <div className="flex flex-col gap-2 flex-2">
+                    <div key={`recurrences-skeleton-row-${index}`} className="flex justify-between items-start py-3 px-4 md:px-6 gap-6 border-b-1 border-slate-200 last:border-0">
+                        <div className="flex flex-col gap-2 flex-1">
                             <LoadingSkeleton className="h-5 w-40 rounded-lg" />
-                            <LoadingSkeleton className="h-3 w-24 rounded-lg" />
+                            <LoadingSkeleton className="h-3 w-56 rounded-lg" />
+                            <LoadingSkeleton className="h-1.5 w-32 rounded-full" />
                         </div>
-
-                        {[0, 1, 2, 3, 4].map(column => (
-                            <div key={`recurrences-skeleton-col-${index}-${column}`} className="hidden xl:block flex-1">
-                                <LoadingSkeleton className="h-4 w-20 rounded-lg" />
-                            </div>
-                        ))}
-
-                        <LoadingSkeleton className="xl:hidden h-4 w-20 rounded-lg" />
-                        <div className="hidden xl:block w-24" />
+                        <LoadingSkeleton className="h-4 w-20 rounded-lg" />
                     </div>
                 ))}
             </div>
@@ -60,14 +93,45 @@ function RecurrencesSkeleton() {
     );
 }
 
-function FilterButton(props: { selected: boolean, onClick: () => void, children: React.ReactNode }) {
+// Real tabs: ←/→ move between them (and choose), screen readers hear "tab, selected, 1 of 2".
+function Tabs(props: { value: Filter, onChange: (value: Filter) => void, counts: Record<Filter, number> }) {
+    const refs = useRef<Record<Filter, HTMLButtonElement | null>>({ ACTIVE: null, ENDED: null });
+    const tabs: { value: Filter, label: string }[] = [
+        { value: "ACTIVE", label: `Ativas (${props.counts.ACTIVE})` },
+        { value: "ENDED", label: `Encerradas (${props.counts.ENDED})` }
+    ];
+
+    function handleKeyDown(event: React.KeyboardEvent) {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "Home" && event.key !== "End") return;
+        event.preventDefault();
+        const index = tabs.findIndex(tab => tab.value === props.value);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+        props.onChange(tabs[next].value);
+        refs.current[tabs[next].value]?.focus();
+    }
+
     return (
-        <button
-            className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${props.selected ? "bg-brand/10 text-brand" : "bg-gray-100 text-gray-700 hover:bg-brand/5"}`}
-            onClick={props.onClick}
-        >
-            {props.children}
-        </button>
+        <div role="tablist" aria-label="Filtrar recorrências" className="flex gap-1" onKeyDown={handleKeyDown}>
+            {tabs.map(tab => {
+                const selected = tab.value === props.value;
+                return (
+                    <button
+                        key={tab.value}
+                        ref={element => { refs.current[tab.value] = element; }}
+                        type="button"
+                        role="tab"
+                        id={`recurrences-tab-${tab.value}`}
+                        aria-selected={selected}
+                        aria-controls="recurrences-panel"
+                        tabIndex={selected ? 0 : -1}
+                        className={`h-11 md:h-9 px-4 rounded-full text-sm font-[600] cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${selected ? "bg-brand/10 text-brand" : "text-neutral-600 hover:bg-neutral-100 hover:text-ink"}`}
+                        onClick={() => props.onChange(tab.value)}
+                    >
+                        {tab.label}
+                    </button>
+                );
+            })}
+        </div>
     );
 }
 
@@ -107,7 +171,7 @@ export default function Main() {
         setCanceling(true);
         try {
             await cancelRecurrence(selectedRecurrence.id);
-            addToast(`Recorrência "${selectedRecurrence.title}" cancelada!`, "info");
+            addToast(`Recorrência "${selectedRecurrence.title}" cancelada.`, "success");
             closeModals();
             await invalidateAfterRecurrenceChange();
         } catch {
@@ -117,13 +181,27 @@ export default function Main() {
         }
     }
 
+    // Says exactly what goes away: count, from when and how much (all from the API, which removes the
+    // installments due after today, Brazil date). Past ones stay.
     function cancelDescription(recurrence: Recurrence) {
         if (recurrence.futureCount === 0) return "Nenhuma parcela futura será removida. A recorrência deixará de gerar novas parcelas.";
 
         const plural = recurrence.futureCount > 1;
-        const fromDate = recurrence.nextDueDate ? ` (a partir de ${formatDate(recurrence.nextDueDate)})` : "";
+        const what = plural ? `As ${recurrence.futureCount} parcelas futuras` : "A parcela futura";
+        const from = recurrence.nextDueDate ? (plural ? `, a partir de ${formatDate(recurrence.nextDueDate)}` : ` de ${formatDate(recurrence.nextDueDate)}`) : "";
+        const total = recurrence.remainingAmount !== null ? `, ${plural ? "somando" : "de"} ${money(recurrence.remainingAmount)},` : "";
+        const verb = plural ? "serão removidas" : "será removida";
+        const endless = recurrence.totalInstallments === null ? " e a recorrência deixa de criar novas" : "";
 
-        return `${plural ? "As" : "A"} ${recurrence.futureCount} parcela${plural ? "s" : ""} futura${plural ? "s" : ""}${fromDate} ser${plural ? "ão removidas" : "á removida"}. As parcelas já vencidas são mantidas. Essa ação não pode ser desfeita.`;
+        return `${what}${from}${total} ${verb}${endless}. As parcelas já vencidas são mantidas. Essa ação não pode ser desfeita.`;
+    }
+
+    function menuItems(recurrence: Recurrence) {
+        return [
+            { label: "Editar", icon: <Edit size={16} />, onSelect: () => { setSelectedRecurrence(recurrence); setAddModalOpen(true); } },
+            "separator" as const,
+            { label: "Cancelar recorrência", icon: <XCircle size={16} />, destructive: true, onSelect: () => { setSelectedRecurrence(recurrence); setCancelModalOpen(true); } }
+        ];
     }
 
     return (
@@ -157,14 +235,15 @@ export default function Main() {
                         </span>
                         {query.isPending ?
                             <LoadingSkeleton className="h-4 w-56 rounded-lg my-1" />
-                            :
+                            : query.isError ? null :
                             <span className="text-sm/6 text-neutral-600">
                                 {`${active.length} ativa${active.length === 1 ? "" : "s"} · ${formatMoney(String(activeMonthlyCents))} por mês`}
                             </span>
                         }
                     </div>
 
-                    <div className="w-full md:w-max">
+                    {/* Not while the list failed: there, only "Tentar novamente". */}
+                    {query.isError ? null : <div className="w-full md:w-max">
                         <Button
                             variant="primary"
                             onClick={() => {
@@ -172,12 +251,10 @@ export default function Main() {
                                 setAddModalOpen(true);
                             }}
                         >
-                            <div className="flex items-center gap-2">
-                                <Plus size={16} strokeWidth={3} />
-                                Nova recorrência
-                            </div>
+                            <Plus size={16} strokeWidth={3} />
+                            Nova recorrência
                         </Button>
-                    </div>
+                    </div>}
                 </div>
 
                 {query.isPending ?
@@ -186,175 +263,98 @@ export default function Main() {
                     </div>
                     : query.isError ?
                         <div className="w-full">
-                            <CardSkeleton>
-                                <div className="flex flex-col gap-4 justify-center items-center py-12">
-                                    <span className="text-lg font-[600]">Não foi possível carregar as recorrências</span>
-                                    <div className="w-max">
-                                        <Button variant="secondary" onClick={() => query.refetch()}>Tentar novamente</Button>
-                                    </div>
-                                </div>
-                            </CardSkeleton>
+                            <LoadError title="Não foi possível carregar as recorrências" retrying={query.isFetching} onRetry={() => query.refetch()} />
                         </div>
                         :
                         <div className="w-full">
                             <CardSkeleton padding={{ left: 0, right: 0 }}>
-                                <div className="flex flex-wrap items-center border-b-1 border-slate-200 px-4 md:pl-6 md:pr-0 pb-4 gap-2">
-                                    <FilterButton selected={filter === "ACTIVE"} onClick={() => setFilter("ACTIVE")}>
-                                        {`Ativas (${active.length})`}
-                                    </FilterButton>
-                                    <FilterButton selected={filter === "ENDED"} onClick={() => setFilter("ENDED")}>
-                                        {`Encerradas e canceladas (${ended.length})`}
-                                    </FilterButton>
+                                <div className="px-4 md:px-6 pb-4 border-b-1 border-slate-200">
+                                    <Tabs value={filter} onChange={setFilter} counts={{ ACTIVE: active.length, ENDED: ended.length }} />
                                 </div>
 
+                                <div role="tabpanel" id="recurrences-panel" aria-labelledby={`recurrences-tab-${filter}`}>
                                 {visible.length ?
-                                    <div className="flex flex-col">
-                                        <div className="hidden xl:flex justify-between items-center py-3 px-6 gap-6 border-b-1 border-slate-200 text-sm text-neutral-600">
-                                            <span className="flex-2">Descrição</span>
-                                            <span className="flex-1">Categoria</span>
-                                            <span className="flex-1">Pagamento</span>
-                                            <span className="flex-1">Parcela</span>
-                                            <span className="flex-1">Progresso</span>
-                                            <span className="flex-1">Próximo venc.</span>
-                                            <span className="flex-1">Restante</span>
-                                            <span className="w-24" />
-                                        </div>
-
-                                        {visible.map(recurrence => {
-                                            const status = STATUS_BADGE[recurrence.status];
-                                            // In the "Ativas" tab every row is active: the badge only matters for ended or canceled ones.
-                                            const statusBadge = recurrence.status === "ACTIVE" ? null : <Badge variant={status.variant}>{status.label}</Badge>;
-                                            const categoryColor = `#${recurrence.category?.color ?? UNCATEGORIZED_COLOR}`;
-                                            const categoryTitle = recurrence.category?.title ?? UNCATEGORIZED_TITLE;
-                                            const amountText = `-${formatMoney(recurrence.amount)}`;
-                                            const subtitle = recurrence.description || `Desde ${formatDate(recurrence.startDate)}`;
-                                            const nextDueText = recurrence.nextDueDate ? formatDate(recurrence.nextDueDate) : "—";
-                                            const remainingText = recurrence.remainingAmount !== null ? formatMoney(recurrence.remainingAmount) : "—";
-
-                                            const actions = recurrence.status === "ACTIVE" ?
-                                                <>
-                                                    <button
-                                                        type="button"
-                                                        title="Editar"
-                                                        aria-label={`Editar ${recurrence.title}`}
-                                                        className="flex justify-center items-center size-11 rounded-full text-neutral-600 hover:bg-slate-200/40 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand"
-                                                        onClick={() => {
-                                                            setSelectedRecurrence(recurrence);
-                                                            setAddModalOpen(true);
-                                                        }}
-                                                    >
-                                                        <Pencil size={16} />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        title="Cancelar recorrência"
-                                                        aria-label={`Cancelar recorrência ${recurrence.title}`}
-                                                        className="flex justify-center items-center size-11 rounded-full text-red-600 hover:bg-red-100/50 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand"
-                                                        onClick={() => {
-                                                            setSelectedRecurrence(recurrence);
-                                                            setCancelModalOpen(true);
-                                                        }}
-                                                    >
-                                                        <XCircle size={16} />
-                                                    </button>
-                                                </>
-                                                : null;
-
-                                            return (
-                                                <div
-                                                    key={recurrence.id}
-                                                    className="w-full py-3 px-4 md:px-6 border-b-1 border-slate-200 last:border-0 last:pb-0"
-                                                >
-                                                    {/* Phone and tablet layout */}
-                                                    <div className="flex xl:hidden justify-between items-start gap-3">
-                                                        <div className="flex flex-col gap-1.5 min-w-0">
-                                                            <div className="flex flex-wrap items-center gap-2">
-                                                                <span className="text-base font-[600] break-words">{recurrence.title}</span>
-                                                                {statusBadge}
-                                                            </div>
-                                                            <span className="text-[11px] text-neutral-600">{subtitle}</span>
-
-                                                            <div className="flex flex-wrap items-center gap-2">
-                                                                <div className="flex items-center gap-1.5">
-                                                                    <Circle size={10} color={categoryColor} fill={categoryColor} />
-                                                                    <span className="text-xs text-neutral-600">{categoryTitle}</span>
+                                    <>
+                                        {/* Desktop (xl and up): a real table */}
+                                        <table className="hidden xl:table w-full border-collapse">
+                                            <thead>
+                                                <tr className="border-b-1 border-slate-200 text-sm text-neutral-600">
+                                                    <th scope="col" className="py-3 pl-6 pr-3 text-left font-[400]">Descrição</th>
+                                                    <th scope="col" className="py-3 px-3 text-left font-[400]">Categoria</th>
+                                                    <th scope="col" className="py-3 px-3 text-left font-[400]">Pagamento</th>
+                                                    <th scope="col" className="py-3 px-3 text-right font-[400]">Parcela</th>
+                                                    <th scope="col" className="py-3 px-3 text-left font-[400] whitespace-nowrap">Progresso</th>
+                                                    <th scope="col" className="py-3 px-3 text-left font-[400] whitespace-nowrap">Próx. venc.</th>
+                                                    <th scope="col" className="py-3 px-3 text-right font-[400]">Restante</th>
+                                                    <th scope="col" className="w-14 pr-4"><span className="sr-only">Ações</span></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {visible.map(recurrence => {
+                                                    const categoryColor = `#${recurrence.category?.color ?? UNCATEGORIZED_COLOR}`;
+                                                    return (
+                                                        <tr key={recurrence.id} className="border-b-1 border-slate-200 last:border-0">
+                                                            <td className="py-3 pl-6 pr-3 align-middle">
+                                                                <div className="flex flex-wrap items-center gap-2">
+                                                                    <span className="text-base font-[600] break-words">{recurrence.title}</span>
+                                                                    <StatusBadge recurrence={recurrence} />
                                                                 </div>
-                                                                <PaymentMethodBadge paymentMethod={recurrence.paymentMethod} card={recurrence.card} />
+                                                                <span className="block text-[11px] text-neutral-600">{recurrence.description || `Desde ${formatDate(recurrence.startDate)}`}</span>
+                                                            </td>
+                                                            <td className="py-3 px-3 align-middle">
+                                                                <span className="flex items-center gap-2 text-sm text-neutral-600">
+                                                                    <Circle size={10} color={categoryColor} fill={categoryColor} className="shrink-0" />
+                                                                    {recurrence.category?.title ?? UNCATEGORIZED_TITLE}
+                                                                </span>
+                                                            </td>
+                                                            <td className="py-3 px-3 align-middle">
+                                                                <div className="flex flex-col items-start gap-1">
+                                                                    <PaymentMethodBadge paymentMethod={recurrence.paymentMethod} card={recurrence.card} />
+                                                                    {recurrence.card ? <span className="text-[11px] text-neutral-600 whitespace-nowrap">{cardLabel(recurrence.card)}</span> : null}
+                                                                </div>
+                                                            </td>
+                                                            <td className="py-3 px-3 align-middle text-right text-sm font-semibold text-red-600 whitespace-nowrap tabular-nums">{`-${money(recurrence.amount)}`}</td>
+                                                            <td className="py-3 px-3 align-middle"><Progress recurrence={recurrence} /></td>
+                                                            <td className="py-3 px-3 align-middle text-sm text-neutral-600 whitespace-nowrap">{recurrence.nextDueDate ? formatDate(recurrence.nextDueDate) : "—"}</td>
+                                                            <td className="py-3 px-3 align-middle text-right text-sm text-neutral-600 whitespace-nowrap tabular-nums">{recurrence.remainingAmount !== null ? money(recurrence.remainingAmount) : "—"}</td>
+                                                            <td className="py-1 pr-4 w-14 align-middle">
+                                                                {recurrence.status === "ACTIVE" ? <DropdownMenu label={`Mais opções para ${recurrence.title}`} items={menuItems(recurrence)} /> : null}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+
+                                        {/* Phones and tablets: 3 short lines per row */}
+                                        <ul className="xl:hidden">
+                                            {visible.map(recurrence => {
+                                                const categoryColor = `#${recurrence.category?.color ?? UNCATEGORIZED_COLOR}`;
+                                                return (
+                                                    <li key={recurrence.id} className="flex items-start gap-2 py-3 pl-4 md:pl-6 pr-2 md:pr-3 border-b-1 border-slate-200 last:border-0">
+                                                        <div className="flex flex-col gap-1 flex-1 min-w-0">
+                                                            <div className="flex justify-between items-start gap-3">
+                                                                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                                                    <span className="text-base font-[600] break-words min-w-0">{recurrence.title}</span>
+                                                                    <StatusBadge recurrence={recurrence} />
+                                                                </div>
+                                                                <span className="font-semibold text-sm text-red-600 whitespace-nowrap tabular-nums shrink-0 pt-0.5">{`-${money(recurrence.amount)}`}</span>
                                                             </div>
-
-                                                            <div className="flex flex-col text-xs text-neutral-600">
-                                                                {recurrence.totalInstallments === null ?
-                                                                    <span className="flex items-center gap-1"><Repeat size={12} /> Sem fim</span>
-                                                                    : <span>{`${recurrence.pastCount} de ${recurrence.totalInstallments} vencidas`}</span>}
-                                                                <span>{`Próx. venc. ${nextDueText}`}</span>
-
-                                                                {recurrence.remainingAmount !== null ?
-                                                                    <span>{`Restante ${remainingText}`}</span>
-                                                                    : null}
-                                                            </div>
-                                                        </div>
-
-                                                        <div className="flex flex-col items-end gap-1 shrink-0">
-                                                            <span className="font-semibold text-sm text-red-600 whitespace-nowrap">{amountText}</span>
-                                                            <div className="flex gap-1">{actions}</div>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Desktop layout (xl and up) */}
-                                                    <div className="hidden xl:flex justify-between w-full items-center gap-6">
-                                                        <div className="flex flex-col flex-2">
-                                                            <div className="flex items-center gap-2">
-                                                                <span className="text-base font-[600] break-words">{recurrence.title}</span>
-                                                                {statusBadge}
-                                                            </div>
-                                                            <span className="text-[11px] text-neutral-600">
-                                                                {subtitle}
+                                                            <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-600">
+                                                                <Circle size={10} color={categoryColor} fill={categoryColor} className="shrink-0" />
+                                                                <span>{recurrence.category?.title ?? UNCATEGORIZED_TITLE}</span>
+                                                                <span aria-hidden="true">·</span>
+                                                                <span>{recurrence.card ? cardLabel(recurrence.card) : recurrence.paymentMethod === "DEBIT" ? "Débito" : "Vale"}</span>
+                                                                {recurrence.nextDueDate ? <><span aria-hidden="true">·</span><span className="whitespace-nowrap">{`Próx. ${formatDate(recurrence.nextDueDate)}`}</span></> : null}
                                                             </span>
+                                                            <Progress recurrence={recurrence} remaining="money" />
                                                         </div>
-
-                                                        <div className="flex items-center gap-2 flex-1">
-                                                            <Circle size={10} color={categoryColor} fill={categoryColor} />
-                                                            <span className="text-sm text-neutral-600">{categoryTitle}</span>
-                                                        </div>
-
-                                                        <div className="flex-1">
-                                                            <PaymentMethodBadge paymentMethod={recurrence.paymentMethod} card={recurrence.card} />
-                                                        </div>
-
-                                                        <div className="flex-1">
-                                                            <span className="font-semibold text-sm text-red-600 whitespace-nowrap">
-                                                                {amountText}
-                                                            </span>
-                                                        </div>
-
-                                                        <div className="flex-1">
-                                                            <span className="text-neutral-600 text-sm">
-                                                                {recurrence.totalInstallments === null ?
-                                                                    <span className="flex items-center gap-1 whitespace-nowrap"><Repeat size={14} /> Sem fim</span>
-                                                                    : `${recurrence.pastCount} de ${recurrence.totalInstallments} vencidas`}
-                                                            </span>
-                                                        </div>
-
-                                                        <div className="flex-1">
-                                                            <span className="text-neutral-600 text-sm whitespace-nowrap">
-                                                                {nextDueText}
-                                                            </span>
-                                                        </div>
-
-                                                        <div className="flex-1">
-                                                            <span className="text-neutral-600 text-sm whitespace-nowrap">
-                                                                {remainingText}
-                                                            </span>
-                                                        </div>
-
-                                                        <div className="flex w-24 justify-end gap-1">
-                                                            {actions}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
+                                                        {recurrence.status === "ACTIVE" ? <DropdownMenu label={`Mais opções para ${recurrence.title}`} items={menuItems(recurrence)} /> : null}
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    </>
                                     :
                                     <EmptyState
                                         framed={false}
@@ -365,6 +365,7 @@ export default function Main() {
                                             : "Recorrências que terminaram ou foram canceladas aparecem aqui."}
                                     />
                                 }
+                                </div>
                             </CardSkeleton>
                         </div>
                 }

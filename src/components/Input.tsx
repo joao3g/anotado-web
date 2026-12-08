@@ -144,15 +144,29 @@ type SegmentedControlProps<T extends string> = {
 // arrow keys move the choice and screen readers hear "radio button, 2 of 3", with no extra code.
 export function SegmentedControl<T extends string>(props: SegmentedControlProps<T>) {
     const name = useId();
+    const count = props.options.length;
+    const selectedIndex = props.options.findIndex(option => option.value === props.value);
 
     return (
         <fieldset className="flex flex-col gap-y-1 min-w-0">
             <legend className="text-sm font-[500] mb-1">{props.label}</legend>
-            <div className="grid gap-1 p-1 rounded-full bg-neutral-100" style={{ gridTemplateColumns: `repeat(${props.options.length}, minmax(0, 1fr))` }}>
+            <div className="relative grid gap-1 p-1 rounded-full bg-neutral-100" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+                {/* The white "selected" pill: one element that slides to the chosen option (CSS transform, 200ms).
+                    Width = one column; each step = one column + the 4px gap. No slide with "reduce motion". */}
+                {selectedIndex >= 0 ?
+                    <span
+                        aria-hidden="true"
+                        className="absolute top-1 bottom-1 left-1 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none"
+                        style={{
+                            width: `calc((100% - 0.5rem - ${count - 1} * 0.25rem) / ${count})`,
+                            transform: `translateX(calc(${selectedIndex} * (100% + 0.25rem)))`
+                        }}
+                    />
+                    : null}
                 {props.options.map(option => (
                     <label
                         key={option.value}
-                        className="flex justify-center items-center gap-1.5 h-10 md:h-9 px-2 rounded-full text-sm font-[500] cursor-pointer text-neutral-600 hover:text-ink has-checked:bg-white has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-brand"
+                        className="relative flex justify-center items-center gap-1.5 h-10 md:h-9 px-2 rounded-full text-sm font-[500] cursor-pointer text-neutral-600 hover:text-ink has-checked:text-ink transition-colors has-focus-visible:outline-2 has-focus-visible:outline-brand"
                     >
                         <input
                             type="radio"
