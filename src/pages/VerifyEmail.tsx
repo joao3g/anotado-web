@@ -1,10 +1,11 @@
 import { isAxiosError } from 'axios';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { CircleCheck, TriangleAlert } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
+import { CircleCheck, LoaderCircle } from 'lucide-react';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
-import { Icon } from '../components/Icon';
+import { AuthCard, AUTH_LINK } from '../components/AuthCard';
+import { FormAlert } from '../components/FormAlert';
 import { ResendVerificationButton } from '../components/ResendVerificationButton';
 import * as authService from '../api/services/auth.service';
 import { getApiErrorMessage } from '../api/services/client';
@@ -28,6 +29,7 @@ export default function VerifyEmailPage() {
     const [status, setStatus] = useState<"checking" | "ok" | "changed" | "taken" | "invalid">(token ? "checking" : "invalid");
     const [takenMessage, setTakenMessage] = useState("");
     const [email, setEmail] = useState("");
+    const [emailError, setEmailError] = useState("");
     // The link works once. React StrictMode runs effects twice in development: without this guard
     // the second call would find the token already used and show "invalid".
     const called = useRef(false);
@@ -55,62 +57,61 @@ export default function VerifyEmailPage() {
     }, [token, authContext]);
 
     const loggedIn = Boolean(authContext.user);
+    const next = loggedIn
+        ? { to: "/settings/profile", label: "Ir para o Perfil" }
+        : { to: "/", label: "Fazer login" };
 
-    return (
-        <div className="flex justify-center items-center min-h-screen bg-slate-50">
-            <div className="flex flex-col justify-center w-full max-w-100 px-4 items-center gap-y-5">
-                <div className="flex w-full items-center gap-3 mb-6">
-                    <Icon />
-                    <span className="font-[600] text-md">Anotado</span>
-                </div>
-
-                {status === "checking" ?
-                    <span className="w-full text-sm text-neutral-600">Confirmando seu e-mail...</span>
-                    : status === "changed" ?
-                        <div className="flex flex-col w-full gap-4">
-                            <div className="flex items-center justify-center size-12 rounded-full bg-brand/10 text-brand">
-                                <CircleCheck size={22} />
-                            </div>
-                            <div className="flex flex-col">
-                                <span className="font-[600] text-xl">E-mail alterado!</span>
-                                <span className="text-sm text-neutral-600">Sua conta agora usa este e-mail para login, recuperação de senha e avisos.</span>
-                            </div>
-                            <Button variant="primary" type="button" onClick={() => navigate(loggedIn ? "/settings/profile" : "/")}>
-                                {loggedIn ? "Ir para o Perfil" : "Fazer login"}
-                            </Button>
-                        </div>
-                    : status === "taken" ?
-                        <div className="flex flex-col w-full gap-4">
-                            <div className="flex gap-2 items-center p-4 bg-orange-50 border-1 border-orange-200 rounded-3xl text-orange-700">
-                                <TriangleAlert size={18} className="shrink-0" />
-                                <span className="text-sm">{takenMessage}</span>
-                            </div>
-                            <Button variant="primary" type="button" onClick={() => navigate(loggedIn ? "/settings/profile" : "/")}>
-                                {loggedIn ? "Ir para o Perfil" : "Fazer login"}
-                            </Button>
-                        </div>
-                    : status === "ok" ?
-                        <div className="flex flex-col w-full gap-4">
-                            <div className="flex items-center justify-center size-12 rounded-full bg-brand/10 text-brand">
-                                <CircleCheck size={22} />
-                            </div>
-                            <div className="flex flex-col">
-                                <span className="font-[600] text-xl">E-mail confirmado!</span>
-                                <span className="text-sm text-neutral-600">Agora é só fazer login.</span>
-                            </div>
-                            <Button variant="primary" type="button" onClick={() => navigate("/")}>Fazer login</Button>
-                        </div>
-                        :
-                        <div className="flex flex-col w-full gap-4">
-                            <div className="flex gap-2 items-center p-4 bg-orange-50 border-1 border-orange-200 rounded-3xl text-orange-700">
-                                <TriangleAlert size={18} className="shrink-0" />
-                                <span className="text-sm">Este link é inválido, já foi usado ou expirou. Se o seu e-mail ainda não foi confirmado, peça um novo link.</span>
-                            </div>
-                            <Input type="email" label="E-mail da conta" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-                            <ResendVerificationButton email={/^\S+@\S+\.\S+$/.test(email.trim()) ? email.trim() : ""} />
-                            <Button variant="primary" type="button" onClick={() => navigate("/")}>Ir para o login</Button>
-                        </div>}
+    if (status === "checking") return (
+        <AuthCard title="Confirmando seu e-mail">
+            <div role="status" aria-busy="true" className="flex items-center gap-3 text-sm text-neutral-600">
+                <LoaderCircle size={20} className="animate-spin motion-reduce:animate-none text-brand shrink-0" aria-hidden="true" />
+                Só um instante...
             </div>
-        </div>
+        </AuthCard>
+    );
+
+    if (status === "changed") return (
+        <AuthCard icon={<CircleCheck size={22} />} title="E-mail alterado!" description="Sua conta agora usa este e-mail para login, recuperação de senha e avisos.">
+            <Button variant="primary" type="button" onClick={() => navigate(next.to)}>{next.label}</Button>
+        </AuthCard>
+    );
+
+    if (status === "taken") return (
+        <AuthCard title="E-mail não alterado">
+            <FormAlert variant="warning">{takenMessage}</FormAlert>
+            <Button variant="primary" type="button" onClick={() => navigate(next.to)}>{next.label}</Button>
+        </AuthCard>
+    );
+
+    if (status === "ok") return (
+        <AuthCard icon={<CircleCheck size={22} />} title="E-mail confirmado!" description="Agora é só fazer login.">
+            <Button variant="primary" type="button" onClick={() => navigate("/")}>Fazer login</Button>
+        </AuthCard>
+    );
+
+    // Invalid, used or expired link: a small form to get a new one. Same answer whether or not the email has an account.
+    return (
+        <AuthCard title="Link inválido" footer={<Link to="/" className={AUTH_LINK}>Ir para o login</Link>}>
+            <FormAlert variant="warning">Este link é inválido, já foi usado ou expirou. Se o seu e-mail ainda não foi confirmado, peça um novo link.</FormAlert>
+            <Input
+                type="email"
+                label="E-mail da conta"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); setEmailError(""); }}
+                error={emailError}
+            />
+            <ResendVerificationButton
+                email={email.trim()}
+                beforeSend={() => {
+                    if (/^\S+@\S+\.\S+$/.test(email.trim())) return true;
+                    setEmailError("Informe um e-mail válido.");
+                    requestAnimationFrame(() => document.querySelector<HTMLElement>("main [aria-invalid=true]")?.focus());
+                    return false;
+                }}
+            />
+        </AuthCard>
     );
 }
