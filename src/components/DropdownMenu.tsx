@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { MoreOptionButton } from "./Input";
 
 export type DropdownMenuItem =
@@ -8,9 +9,9 @@ export type DropdownMenuItem =
 type DropdownMenuProps = {
     label: string // Trigger's screen reader text: "Mais opções para Aluguel"
     items: DropdownMenuItem[]
+    // A text button ("Alterar foto ▾") instead of "⋯". The menu then opens aligned to its left edge.
+    trigger?: { text: string, icon?: React.ReactNode, disabled?: boolean }
 }
-
-const MENU_WIDTH = 176; // w-44
 const GAP = 4;
 
 // The "⋯" menu of a row or card (shadcn DropdownMenu behavior, no library):
@@ -39,11 +40,13 @@ export function DropdownMenu(props: DropdownMenuProps) {
         if (!open || !triggerRef.current || !menuRef.current) return;
         const trigger = triggerRef.current.getBoundingClientRect();
         const height = menuRef.current.offsetHeight;
-        const left = Math.min(Math.max(8, trigger.right - MENU_WIDTH), window.innerWidth - MENU_WIDTH - 8);
+        const width = menuRef.current.offsetWidth; // At least w-44; wider when an item needs it
+        const wanted = props.trigger ? trigger.left : trigger.right - width;
+        const left = Math.min(Math.max(8, wanted), window.innerWidth - width - 8);
         const below = trigger.bottom + GAP;
         const top = below + height > window.innerHeight - 8 ? Math.max(8, trigger.top - GAP - height) : below;
         setPosition({ left, top });
-    }, [open]);
+    }, [open, props.trigger]);
 
     // Focus the first item once the menu is placed (it is hidden until then, and hidden elements can't take focus).
     useEffect(() => {
@@ -89,13 +92,29 @@ export function DropdownMenu(props: DropdownMenuProps) {
 
     return (
         <>
-            <MoreOptionButton
-                ref={triggerRef}
-                label={props.label}
-                expanded={open}
-                controls={open ? menuId : undefined}
-                onClick={() => open ? close() : setOpen(true)}
-            />
+            {props.trigger ?
+                <button
+                    ref={triggerRef}
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={open}
+                    aria-controls={open ? menuId : undefined}
+                    disabled={props.trigger.disabled}
+                    className="inline-flex items-center justify-center gap-2 h-11 md:h-10 px-4 rounded-full text-sm font-[500] text-brand bg-white border-1 border-brand/40 hover:bg-brand/10 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50 disabled:pointer-events-none"
+                    onClick={() => open ? close() : setOpen(true)}
+                >
+                    {props.trigger.icon}
+                    {props.trigger.text}
+                    <ChevronDown size={16} aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
+                </button>
+                :
+                <MoreOptionButton
+                    ref={triggerRef}
+                    label={props.label}
+                    expanded={open}
+                    controls={open ? menuId : undefined}
+                    onClick={() => open ? close() : setOpen(true)}
+                />}
 
             {open ?
                 <div
@@ -103,7 +122,7 @@ export function DropdownMenu(props: DropdownMenuProps) {
                     id={menuId}
                     role="menu"
                     aria-label={props.label}
-                    className="fixed z-999 flex flex-col w-44 p-1 bg-white border-1 border-slate-200 rounded-2xl shadow-lg"
+                    className="fixed z-999 flex flex-col min-w-44 w-max p-1 bg-white border-1 border-slate-200 rounded-2xl shadow-lg"
                     // Hidden for the one frame before it is measured, so it never flashes at the wrong spot.
                     style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, visibility: "hidden" }}
                     onKeyDown={handleKeyDown}

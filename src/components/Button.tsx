@@ -13,6 +13,7 @@ export type ButtonProps = {
     type?: "button" | "submit" // Set "submit" inside a <form>; not set = browser default (as before)
     // Where focus starts when the button is inside a Modal (e.g. "Cancelar" in a delete dialog).
     autoFocusInModal?: boolean
+    describedBy?: string // aria-describedby: e.g. the reason a disabled button can't be used
 }
 
 // Same height for every variant: 44px on phones (touch target), 40px from md up.
@@ -35,6 +36,7 @@ export function Button(props: ButtonProps) {
             onClick={props.onClick}
             type={props.type}
             data-autofocus={props.autoFocusInModal ? "" : undefined}
+            aria-describedby={props.describedBy}
         >
             {props.children}
         </button>

@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Copy, Ellipsis, LogOut, RefreshCw, ShieldCheck, ShieldOff, UserMinus } from 'lucide-react';
+import { Copy, LogOut, RefreshCw, Shield, ShieldCheck, ShieldOff, UserMinus } from 'lucide-react';
 import { Avatar } from '../../components/Avatar';
-import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
-import { CardSkeleton } from '../../components/CardSkeleton';
+import { DropdownMenu } from '../../components/DropdownMenu';
+import { FormAlert } from '../../components/FormAlert';
+import { LoadError } from '../../components/LoadError';
 import { LoadingSkeleton } from '../../components/LoadingSkeleton';
 import ConfirmModal from '../../components/modals/DeleteConfirmModal';
 import * as groupService from '../../api/services/group.service';
@@ -16,20 +17,30 @@ import { familyQuery } from '../../queries/group';
 import { queryClient } from '../../queryClient';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
+import { SaveFooter, SettingsCard } from './SettingsCard';
 
 // "K7MZQ2PA" -> "K7MZ-Q2PA" (easier to read; the dash is ignored when joining)
 const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 
+// Admins edit the name. Others see it as text (no input they can't use). The API checks the role anyway.
 function FamilyNameCard(props: { title: string, isAdmin: boolean }) {
     const authContext = useAuth();
     const { addToast } = useToast();
     const [title, setTitle] = useState(props.title);
+    const [error, setError] = useState("");
+    const [formError, setFormError] = useState("");
     const [saving, setSaving] = useState(false);
 
     async function handleSubmit(event: React.FormEvent) {
         event.preventDefault();
-        if (!title.trim()) return addToast("Digite o nome da família.", "error");
+        if (saving) return;
+        if (!title.trim()) {
+            setError("Digite o nome da família.");
+            requestAnimationFrame(() => document.querySelector<HTMLElement>("main form [aria-invalid=true]")?.focus());
+            return;
+        }
 
+        setFormError("");
         setSaving(true);
         try {
             await groupService.updateFamilyName(title.trim());
@@ -39,31 +50,26 @@ function FamilyNameCard(props: { title: string, isAdmin: boolean }) {
             ]);
             addToast("Nome da família atualizado!", "success");
         } catch (error) {
-            addToast(getApiErrorMessage(error, "Não foi possível salvar o nome."), "error");
+            setFormError(getApiErrorMessage(error, "Não foi possível salvar o nome. Verifique sua conexão e tente de novo."));
         } finally {
             setSaving(false);
         }
     }
 
+    if (!props.isAdmin) return (
+        <SettingsCard title="Nome da família" description="Só admins podem mudar o nome.">
+            <p className="text-base font-[500] [overflow-wrap:anywhere]">{props.title}</p>
+        </SettingsCard>
+    );
+
     return (
-        <CardSkeleton>
-            <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-                <div className="flex flex-col">
-                    <span className="text-lg font-[600]">Nome da família</span>
-                    {!props.isAdmin ? <span className="text-xs text-neutral-600">Só admins podem mudar o nome.</span> : null}
-                </div>
-                {props.isAdmin ?
-                    <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-                        <Input type="text" label="Nome" maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} />
-                        <div className="w-full sm:w-max">
-                            <Button variant="primary" type="submit" disabled={saving || title.trim() === props.title}>
-                                {saving ? "Salvando..." : "Salvar"}
-                            </Button>
-                        </div>
-                    </div>
-                    : <span className="text-sm font-[500]">{props.title}</span>}
-            </form>
-        </CardSkeleton>
+        <form onSubmit={handleSubmit} noValidate>
+            <SettingsCard title="Nome da família" footer={<SaveFooter changed={title.trim() !== props.title} saving={saving} label="Salvar nome" />}>
+                {formError ? <FormAlert variant="error">{formError}</FormAlert> : null}
+                <Input type="text" label="Nome" maxLength={60} value={title} disabled={saving}
+                    onChange={(e) => { setTitle(e.target.value); setError(""); }} error={error} />
+            </SettingsCard>
+        </form>
     );
 }
 
@@ -91,90 +97,10 @@ function memberActionTexts(action: MemberAction, name: string) {
     };
 }
 
-function MemberActionButton(props: { onClick: () => void, children: React.ReactNode }) {
-    return (
-        <div className="w-max">
-            <Button variant="secondary" type="button" onClick={props.onClick}>
-                <span className="flex items-center gap-1.5 text-xs">{props.children}</span>
-            </Button>
-        </div>
-    );
-}
-
-function MemberInfo(props: { member: FamilyMember }) {
-    return (
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-            <Avatar name={props.member.name} avatar={props.member.avatar} />
-            <div className="flex flex-col min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-[600] truncate">{props.member.name ?? "Sem nome"}</span>
-                    {props.member.role === "ADMIN" ? <Badge variant="info">Admin</Badge> : null}
-                    {props.member.isMe ? <Badge variant="success">Você</Badge> : null}
-                </div>
-                <span className="text-xs text-neutral-600 truncate">{props.member.email}</span>
-            </div>
-        </div>
-    );
-}
-
-// Phones: the admin actions on a member, in a popup from the bottom (the row has no room for buttons).
-// Closes on a tap outside, on Esc, and after choosing an option (which then asks for confirmation).
-function MemberOptionsSheet(props: { member: FamilyMember, onChoose: (action: MemberAction) => void, onClose: () => void }) {
-    const { onClose } = props;
-
-    useEffect(() => {
-        function handleKeyDown(event: KeyboardEvent) {
-            if (event.key === "Escape") onClose();
-        }
-
-        document.addEventListener("keydown", handleKeyDown);
-        return () => document.removeEventListener("keydown", handleKeyDown);
-    }, [onClose]);
-
-    const itemClass = "flex items-center gap-3 w-full px-3 py-3 rounded-xl text-sm font-[500] cursor-pointer";
-
-    return (
-        <div className="fixed inset-0 z-900 bg-black/60 flex items-end justify-center" onClick={props.onClose}>
-            <div
-                role="menu"
-                aria-label={`Opções de ${props.member.name ?? "Sem nome"}`}
-                className="w-full max-w-md overflow-hidden bg-white rounded-t-2xl pb-[env(safe-area-inset-bottom)]"
-                onClick={(event) => event.stopPropagation()}
-            >
-                <div className="flex p-4 bg-linear-to-t from-brand/5 to-white">
-                    <MemberInfo member={props.member} />
-                </div>
-
-                <div className="flex flex-col p-1.5 border-t-1 border-slate-200">
-                    {props.member.role === "MEMBER" ?
-                        <button role="menuitem" type="button" className={`${itemClass} text-neutral-700 hover:bg-neutral-100`} onClick={() => props.onChoose("PROMOTE")}>
-                            <ShieldCheck size={16} />Tornar admin
-                        </button>
-                        :
-                        <button role="menuitem" type="button" className={`${itemClass} text-neutral-700 hover:bg-neutral-100`} onClick={() => props.onChoose("DEMOTE")}>
-                            <ShieldOff size={16} />Tirar admin
-                        </button>
-                    }
-                    <button role="menuitem" type="button" className={`${itemClass} text-red-600 hover:bg-red-50`} onClick={() => props.onChoose("REMOVE")}>
-                        <UserMinus size={16} />Remover da família
-                    </button>
-                </div>
-
-                <div className="p-1.5 border-t-1 border-slate-200">
-                    <button type="button" className={`${itemClass} justify-center text-neutral-600 hover:bg-neutral-100`} onClick={props.onClose}>
-                        Cancelar
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-}
-
 function MembersCard(props: { family: Family, isAdmin: boolean }) {
     const authContext = useAuth();
     const { addToast } = useToast();
     const [pending, setPending] = useState<{ action: MemberAction, member: FamilyMember } | null>(null);
-    const [sheetMember, setSheetMember] = useState<FamilyMember | null>(null);
 
     const memberName = (member: FamilyMember) => member.name ?? "Sem nome";
 
@@ -200,20 +126,10 @@ function MembersCard(props: { family: Family, isAdmin: boolean }) {
     }
 
     const pendingTexts = pending ? memberActionTexts(pending.action, memberName(pending.member)) : null;
+    const count = props.family.members.length;
 
     return (
         <>
-            {sheetMember ?
-                <MemberOptionsSheet
-                    member={sheetMember}
-                    onChoose={(action) => {
-                        setSheetMember(null);
-                        setPending({ action, member: sheetMember });
-                    }}
-                    onClose={() => setSheetMember(null)}
-                />
-                : null}
-
             {pending && pendingTexts ?
                 <ConfirmModal
                     title={pendingTexts.title}
@@ -224,54 +140,47 @@ function MembersCard(props: { family: Family, isAdmin: boolean }) {
                 />
                 : null}
 
-            <CardSkeleton padding={{ left: 0, right: 0 }}>
-                <div className="flex flex-col px-6 mb-3">
-                    <span className="text-lg font-[600]">Membros</span>
-                    <span className="text-xs text-neutral-600">
-                        {`${props.family.members.length} pessoa${props.family.members.length === 1 ? "" : "s"} nesta família`}
-                    </span>
-                </div>
+            <SettingsCard title="Membros" description={`${count} pessoa${count === 1 ? "" : "s"} nesta família`} flush>
+                <ul className="flex flex-col">
+                    {props.family.members.map((member) => {
+                        // Admins manage the others. To leave, an admin uses "Sair da família".
+                        const canManage = props.isAdmin && !member.isMe;
+                        const name = memberName(member);
 
-                {props.family.members.map((member) => {
-                    // Admins manage the others. To leave, an admin uses "Sair da família".
-                    const canManage = props.isAdmin && !member.isMe;
-
-                    return (
-                        <div key={member.id} className="relative flex items-center gap-3 py-3 px-6 border-b-1 border-slate-200 last:border-0 last:pb-0">
-                            <MemberInfo member={member} />
-
-                            {canManage ?
-                                <>
-                                    {/* Phones: the whole row opens the options popup. */}
-                                    <button
-                                        type="button"
-                                        aria-label={`Opções de ${memberName(member)}`}
-                                        className="absolute inset-0 cursor-pointer sm:hidden"
-                                        onClick={() => setSheetMember(member)}
-                                    />
-                                    <Ellipsis size={16} className="shrink-0 text-neutral-600 sm:hidden" aria-hidden="true" />
-
-                                    {/* Larger screens: the buttons fit in the row. */}
-                                    <div className="hidden sm:flex gap-2 ml-auto">
-                                        {member.role === "MEMBER" ?
-                                            <MemberActionButton onClick={() => setPending({ action: "PROMOTE", member })}>
-                                                <ShieldCheck size={14} />Tornar admin
-                                            </MemberActionButton>
-                                            :
-                                            <MemberActionButton onClick={() => setPending({ action: "DEMOTE", member })}>
-                                                <ShieldOff size={14} />Tirar admin
-                                            </MemberActionButton>
-                                        }
-                                        <MemberActionButton onClick={() => setPending({ action: "REMOVE", member })}>
-                                            <span className="flex items-center gap-1.5 text-red-600"><UserMinus size={14} />Remover</span>
-                                        </MemberActionButton>
+                        return (
+                            <li key={member.id} className="flex items-center gap-3 min-h-16 py-2 px-4 sm:px-6 border-t-1 border-slate-200">
+                                <Avatar name={member.name} avatar={member.avatar} />
+                                <div className="flex flex-col min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <span className="text-sm font-[600] truncate" title={name}>{name}</span>
+                                        {member.isMe ? <span className="text-sm text-neutral-600 shrink-0">(você)</span> : null}
                                     </div>
-                                </>
-                                : null}
-                        </div>
-                    );
-                })}
-            </CardSkeleton>
+                                    {member.email ? <span className="text-xs text-neutral-600 truncate" title={member.email}>{member.email}</span> : null}
+                                </div>
+                                {member.role === "ADMIN" ?
+                                    <span className="inline-flex items-center gap-1 shrink-0 rounded-full px-2 py-0.5 text-xs font-[600] bg-gray-100 text-gray-700">
+                                        <Shield size={12} aria-hidden="true" />Admin
+                                    </span>
+                                    : null}
+                                {canManage ?
+                                    <DropdownMenu
+                                        label={`Opções para ${name}`}
+                                        items={[
+                                            member.role === "MEMBER"
+                                                ? { label: "Tornar admin", icon: <ShieldCheck size={16} aria-hidden="true" />, onSelect: () => setPending({ action: "PROMOTE", member }) }
+                                                : { label: "Tirar admin", icon: <ShieldOff size={16} aria-hidden="true" />, onSelect: () => setPending({ action: "DEMOTE", member }) },
+                                            "separator",
+                                            { label: "Remover da família", icon: <UserMinus size={16} aria-hidden="true" />, onSelect: () => setPending({ action: "REMOVE", member }), destructive: true },
+                                        ]}
+                                    />
+                                    // Same width as "⋯", so the Admin badges line up in an admin's list.
+                                    : props.isAdmin ? <span aria-hidden="true" className="size-11 shrink-0" />
+                                    : null}
+                            </li>
+                        );
+                    })}
+                </ul>
+            </SettingsCard>
         </>
     );
 }
@@ -279,6 +188,7 @@ function MembersCard(props: { family: Family, isAdmin: boolean }) {
 function InviteCodeCard(props: { inviteCode: string, isAdmin: boolean }) {
     const { addToast } = useToast();
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const fieldId = useId();
 
     async function handleCopy() {
         try {
@@ -312,42 +222,50 @@ function InviteCodeCard(props: { inviteCode: string, isAdmin: boolean }) {
                 />
                 : null}
 
-            <CardSkeleton>
-                <div className="flex flex-col gap-4">
-                    <div className="flex flex-col">
-                        <span className="text-lg font-[600]">Código de convite</span>
-                        <span className="text-xs text-neutral-600">
-                            Quem criar uma conta e digitar este código entra na sua família e vê todas as finanças dela. Só compartilhe com quem você confia.
-                        </span>
-                    </div>
-
-                    <span className="w-max px-4 py-2 rounded-2xl bg-slate-50 border-1 border-slate-200 font-mono text-2xl font-[700] tracking-widest select-all">
-                        {formatCode(props.inviteCode)}
-                    </span>
-
-                    <div className="flex flex-wrap gap-2">
-                        <div className="w-max">
-                            <Button variant="primary" type="button" onClick={handleCopy}>
-                                <span className="flex items-center gap-2"><Copy size={16} />Copiar código</span>
-                            </Button>
-                        </div>
-                        {props.isAdmin ?
-                            <div className="w-max">
-                                <Button variant="secondary" type="button" onClick={() => setConfirmOpen(true)}>
-                                    <span className="flex items-center gap-2"><RefreshCw size={16} />Gerar novo código</span>
-                                </Button>
-                            </div>
-                            : null}
+            <SettingsCard
+                title="Código de convite"
+                description="Quem criar uma conta e digitar este código entra na sua família e vê todas as finanças dela. Só compartilhe com quem você confia."
+            >
+                <div className="flex flex-col gap-1">
+                    <label htmlFor={fieldId} className="text-sm font-[500]">Código</label>
+                    <div className="flex items-center gap-1 w-full sm:w-64 pl-4 pr-1 h-12 rounded-full bg-slate-50 border-1 border-slate-200">
+                        <input
+                            id={fieldId}
+                            readOnly
+                            value={formatCode(props.inviteCode)}
+                            onFocus={(e) => e.target.select()}
+                            className="flex-1 min-w-0 bg-transparent font-mono text-lg font-[700] tracking-widest text-ink outline-none"
+                        />
+                        <button
+                            type="button"
+                            aria-label="Copiar código"
+                            title="Copiar código"
+                            className="flex justify-center items-center size-10 shrink-0 rounded-full text-neutral-600 hover:text-ink hover:bg-neutral-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand"
+                            onClick={handleCopy}
+                        >
+                            <Copy size={16} aria-hidden="true" />
+                        </button>
                     </div>
                 </div>
-            </CardSkeleton>
+
+                {props.isAdmin ?
+                    <div className="flex flex-col gap-2">
+                        <div className="w-full sm:w-max">
+                            <Button variant="outline" type="button" onClick={() => setConfirmOpen(true)}>
+                                <RefreshCw size={16} aria-hidden="true" />Gerar novo código
+                            </Button>
+                        </div>
+                        <span className="text-xs text-neutral-600">Ao gerar um novo código, o atual para de funcionar.</span>
+                    </div>
+                    : null}
+            </SettingsCard>
         </>
     );
 }
 
 // Leaving fails on the API for the last member and for the only admin: say why up front instead of after the confirm.
 // The API still checks it (source of truth); this only avoids a dead end.
-function DangerZoneCard(props: { family: Family }) {
+function LeaveFamilyCard(props: { family: Family }) {
     const me = props.family.members.find(member => member.isMe);
     const admins = props.family.members.filter(member => member.role === "ADMIN").length;
     const blockedReason = props.family.members.length === 1 ? "Você é o único membro desta família."
@@ -358,6 +276,7 @@ function DangerZoneCard(props: { family: Family }) {
     const authContext = useAuth();
     const { addToast } = useToast();
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const reasonId = useId();
 
     async function handleLeave() {
         setConfirmOpen(false);
@@ -383,20 +302,20 @@ function DangerZoneCard(props: { family: Family }) {
                 />
                 : null}
 
-            <div className="flex flex-col gap-4 p-6 bg-white border-1 border-red-200 rounded-2xl">
-                <div className="flex flex-col">
-                    <span className="text-lg font-[600] text-red-600">Zona de perigo</span>
-                    <span className="text-xs text-neutral-600">
-                        Ao sair, você perde o acesso às finanças desta família e é desconectado.
-                    </span>
+            <SettingsCard
+                tone="danger"
+                title="Sair da família"
+                description="Você perde o acesso às finanças desta família e é desconectado."
+            >
+                <div className="flex flex-col gap-2">
+                    <div className="w-full sm:w-max">
+                        <Button variant="danger" type="button" onClick={() => setConfirmOpen(true)} disabled={blockedReason !== null} describedBy={blockedReason ? reasonId : undefined}>
+                            <LogOut size={16} aria-hidden="true" />Sair da família
+                        </Button>
+                    </div>
+                    {blockedReason ? <span id={reasonId} className="text-sm text-neutral-600">{blockedReason}</span> : null}
                 </div>
-                <div className="flex flex-col gap-2 w-full sm:w-max">
-                    <Button variant="danger" type="button" onClick={() => setConfirmOpen(true)} disabled={blockedReason !== null}>
-                        <span className="flex items-center justify-center gap-2"><LogOut size={16} />Sair da família</span>
-                    </Button>
-                    {blockedReason ? <span className="text-xs text-neutral-600">{blockedReason}</span> : null}
-                </div>
-            </div>
+            </SettingsCard>
         </>
     );
 }
@@ -406,25 +325,16 @@ export default function FamilyTab() {
 
     if (query.isPending) {
         return (
-            <div className="flex flex-col gap-4">
-                <LoadingSkeleton className="h-32 w-full rounded-2xl" />
-                <LoadingSkeleton className="h-48 w-full rounded-2xl" />
+            <div className="flex flex-col gap-4" aria-busy="true">
                 <LoadingSkeleton className="h-44 w-full rounded-2xl" />
+                <LoadingSkeleton className="h-64 w-full rounded-2xl" />
+                <LoadingSkeleton className="h-48 w-full rounded-2xl" />
             </div>
         );
     }
 
     if (query.isError) {
-        return (
-            <CardSkeleton>
-                <div className="flex flex-col gap-4 justify-center items-center py-12">
-                    <span className="text-lg font-[600]">Não foi possível carregar a família</span>
-                    <div className="w-max">
-                        <Button variant="secondary" type="button" onClick={() => query.refetch()}>Tentar novamente</Button>
-                    </div>
-                </div>
-            </CardSkeleton>
-        );
+        return <LoadError title="Não foi possível carregar a família" retrying={query.isFetching} onRetry={() => query.refetch()} />;
     }
 
     // From the family list (always fresh), not from the login data. The API checks the role again anyway.
@@ -436,7 +346,7 @@ export default function FamilyTab() {
             <FamilyNameCard key={`${query.data.title}-${isAdmin}`} title={query.data.title} isAdmin={isAdmin} />
             <MembersCard family={query.data} isAdmin={isAdmin} />
             <InviteCodeCard inviteCode={query.data.inviteCode} isAdmin={isAdmin} />
-            <DangerZoneCard family={query.data} />
+            <LeaveFamilyCard family={query.data} />
         </div>
     );
 }
