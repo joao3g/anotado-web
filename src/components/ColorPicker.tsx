@@ -29,10 +29,12 @@ const SELECTED_RING = "ring-2 ring-brand ring-offset-2 ring-offset-white";
 type ColorPickerProps = {
     value: string // Hex without "#"; "" = none chosen yet
     onChange: (color: string) => void
+    error?: string // Red text under the swatches; the group is marked aria-invalid (and can take focus)
 }
 
 export function ColorPicker(props: ColorPickerProps) {
     const labelId = useId();
+    const errorId = `${labelId}-error`;
     const value = props.value.toUpperCase();
     // A color outside the palette (picked with "+", or saved before) shows on the last swatch, selected.
     const custom = /^[0-9A-F]{6}$/.test(value) && !PICKER_COLORS.some(color => color.hex === value) ? value : null;
@@ -40,7 +42,14 @@ export function ColorPicker(props: ColorPickerProps) {
     return (
         <div className="flex flex-col gap-2">
             <span className="font-[500] text-sm" id={labelId}>Cor</span>
-            <div role="radiogroup" aria-labelledby={labelId} className="grid grid-cols-6 gap-3 justify-items-center w-full">
+            <div
+                role="radiogroup"
+                aria-labelledby={labelId}
+                aria-invalid={props.error ? true : undefined}
+                aria-describedby={props.error ? errorId : undefined}
+                tabIndex={props.error ? -1 : undefined}
+                className="grid grid-cols-6 gap-3 justify-items-center w-full outline-none"
+            >
                 {PICKER_COLORS.map(color => {
                     const selected = value === color.hex;
                     return (
@@ -76,6 +85,7 @@ export function ColorPicker(props: ColorPickerProps) {
                     {custom ? <Check size={18} color={checkColor(custom)} /> : <Plus size={18} />}
                 </label>
             </div>
+            {props.error ? <span id={errorId} className="text-xs text-red-600">{props.error}</span> : null}
         </div>
     );
 }
