@@ -12,7 +12,6 @@ import { ArrowDownRight, ArrowUpRight, CalendarOff, Download, Minus, TrendingDow
 import { useAuth } from '../hooks/useAuth';
 import { CustomPieChart } from '../components/charts/PieChart';
 import { PaymentMethodBar } from '../components/charts/PaymentMethodBar';
-import { DropdownMenu } from '../components/DropdownMenu';
 import { Button } from '../components/Button';
 import { BasicTable } from '../components/Table';
 import { useDate } from '../hooks/useDate';
@@ -457,7 +456,8 @@ export default function Main() {
                     </span>
                 </div>
 
-                {/* Outline: the sidebar "Adicionar despesa" is the one filled button. Hidden on the error screen. */}
+                {/* Outline: the sidebar "Adicionar despesa" is the one filled button. Hidden on the error screen.
+                    Computers only: the CSV export is not offered on phones. */}
                 <div className={failedQueries.length > 0 ? "hidden" : "hidden md:block w-[180px] shrink-0"}>
                     <Button variant="outline" onClick={handleExportReport} disabled={!canExport}>
                         <Download size={16} />
@@ -465,15 +465,6 @@ export default function Main() {
                     </Button>
                 </div>
 
-                {/* Phones: no room for a second button in the header, so the export lives in a "⋯" menu. */}
-                {canExport ?
-                    <div className="md:hidden shrink-0">
-                        <DropdownMenu
-                            label="Mais opções do painel"
-                            items={[{ label: "Exportar relatório (CSV)", icon: <Download size={16} />, onSelect: handleExportReport }]}
-                        />
-                    </div>
-                    : null}
             </div>
             {/* Phones: 2 columns (Entradas | Despesas side by side), everything else full width, in the order
                 people ask: Saldo, Entradas/Despesas, Últimas despesas, categorias, forma de pagamento, meses.
