@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
+import { CircleAlert, TriangleAlert } from "lucide-react";
 import { Button } from "../Button";
 import { Modal } from "./Modal";
 
@@ -12,6 +12,9 @@ type ConfirmActionProps = {
     confirmLabel?: string // Red button text. Default "Excluir".
     pendingLabel?: string // Red button text while it runs. Default "Excluindo...".
     cancelLabel?: string // Default "Cancelar". Change it when the action itself is a "cancel" (e.g. a recurrence).
+    // Set when the action cannot be done (e.g. 409, card in use): shown in the dialog, the red button is
+    // disabled and "Cancelar" becomes "Fechar". Stays until the dialog closes, unlike a toast.
+    error?: { title: string, description: string }
 }
 
 // Nothing typed here, so a tap outside may close it (same as "Cancelar").
@@ -42,13 +45,23 @@ export default function Main(props: ConfirmActionProps) {
             description={props.description}
             onClose={() => { if (!deleting) props.onClose(); }}
         >
+            {props.error ?
+                <div role="alert" className="flex gap-2 items-start p-4 bg-red-50 border-1 border-red-200 rounded-3xl text-red-700">
+                    <CircleAlert size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="flex flex-col gap-0.5">
+                        <span className="text-sm font-[600]">{props.error.title}</span>
+                        <span className="text-xs">{props.error.description}</span>
+                    </div>
+                </div>
+                : null}
+
             <div className="flex flex-row justify-end gap-x-3">
                 <div>
-                    <Button variant="secondary" type="button" onClick={props.onClose} disabled={deleting} autoFocusInModal>{props.cancelLabel ?? "Cancelar"}</Button>
+                    <Button variant="secondary" type="button" onClick={props.onClose} disabled={deleting} autoFocusInModal>{props.error ? "Fechar" : props.cancelLabel ?? "Cancelar"}</Button>
                 </div>
 
                 <div>
-                    <Button variant="danger" type="button" onClick={handleDelete} disabled={deleting}>{deleting ? props.pendingLabel ?? "Excluindo..." : props.confirmLabel ?? "Excluir"}</Button>
+                    <Button variant="danger" type="button" onClick={handleDelete} disabled={deleting || !!props.error}>{deleting ? props.pendingLabel ?? "Excluindo..." : props.confirmLabel ?? "Excluir"}</Button>
                 </div>
             </div>
         </Modal>

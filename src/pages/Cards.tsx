@@ -4,7 +4,7 @@ import { useLoaderData, useNavigate } from "react-router";
 import { isAxiosError } from 'axios';
 import { DropdownMenu } from '../components/DropdownMenu';
 import { Button } from '../components/Button';
-import { CreditCard, Edit, FileSearch, Plus, Trash } from 'lucide-react';
+import { CalendarDays, CreditCard, Edit, FileSearch, Plus, RefreshCw, Trash, TriangleAlert } from 'lucide-react';
 import DeleteModal from '../components/modals/DeleteConfirmModal';
 import { useToast } from '../hooks/useToast';
 import { amountToCents, formatMoney } from '../utils';
@@ -12,7 +12,7 @@ import { CardSkeleton } from '../components/CardSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { useDate } from '../hooks/useDate';
-import type { Card } from '../api/types/card';
+import { cardLabel, type Card } from '../api/types/card';
 import { AddOrEditCardModal } from '../components/modals/AddOrEditCardModal';
 import { deleteCard } from '../api/services/card.service';
 import { cardsQuery } from '../queries/cards';
@@ -20,6 +20,34 @@ import { CardIcon } from '../components/Icon';
 import { queryClient } from '../Routes';
 import { expensesByMonthQuery } from '../queries/expenses';
 import { invalidateAfterRecurrenceChange } from '../queries/recurrences';
+
+// "YYYY-MM-DD" from numbers. Date.UTC handles month -1 (December of the year before). No local time zone involved.
+const isoDay = (year: number, monthIndex: number, day: number) => new Date(Date.UTC(year, monthIndex, day)).toISOString().slice(0, 10);
+
+// "3 de dez." ("27 de dez. de 2026" when not this year). Read in UTC: the string is a calendar day, not an instant.
+function shortDate(iso: string, thisYear: number) {
+    const date = new Date(`${iso}T00:00:00Z`);
+    return date.toLocaleDateString("pt-BR", { day: "numeric", month: "short", ...(date.getUTCFullYear() === thisYear ? {} : { year: "numeric" }), timeZone: "UTC" });
+}
+
+// Closing and due dates of the invoice due in the selected month. Same rule as the backend
+// (calculateNextInvoiceDate): due on dueDay of that month; it closed on closingDay of the same month when
+// dueDay > closingDay, else of the month before. Purchases on the closing day already go to the next invoice.
+function invoiceDates(card: Card, year: number, monthIndex: number) {
+    return {
+        closing: isoDay(year, card.dueDay > card.closingDay ? monthIndex : monthIndex - 1, card.closingDay),
+        due: isoDay(year, monthIndex, card.dueDay)
+    };
+}
+
+// Past tense once it happened (Brazil date): on the closing day the invoice is already closed;
+// on the due day it can still be paid.
+function invoiceDatesText(card: Card, year: number, monthIndex: number) {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    const thisYear = Number(today.slice(0, 4));
+    const { closing, due } = invoiceDates(card, year, monthIndex);
+    return `${closing <= today ? "Fechou" : "Fecha"} ${shortDate(closing, thisYear)} · ${due < today ? "Venceu" : "Vence"} ${shortDate(due, thisYear)}`;
+}
 
 export default function Main() {
     const data = useLoaderData<{
@@ -34,6 +62,8 @@ export default function Main() {
 
     const [addOrEditModalOpen, setAddOrEditModalOpen] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    // 409: the card still has expenses or recurrences. Shown inside the delete dialog.
+    const [deleteInUse, setDeleteInUse] = useState(false);
 
     const queries = useQueries({
         queries: [
@@ -52,6 +82,10 @@ export default function Main() {
     // Failed: the totals are unknown. Showing R$ 0,00 would be a wrong number.
     const expensesFailed = queries[0].isError;
 
+    const monthName = currentDate.toLocaleDateString("pt-BR", { month: "long" });
+    const year = currentDate.getFullYear();
+    const monthIndex = currentDate.getMonth();
+
     // Invoice of the selected month: expenses are already filtered by dueDate (the invoice date) on the backend.
     // Summed in integer cents, so no float rounding.
     function invoiceOf(card: Card) {
@@ -63,25 +97,28 @@ export default function Main() {
         };
     }
 
+    function closeDeleteModal() {
+        setDeleteModalOpen(false);
+        setDeleteInUse(false);
+        setSelectedCard(undefined);
+    }
+
     async function deleteSelectedCard() {
         try {
             if (selectedCard) await deleteCard(selectedCard.id);
 
-            addToast(`Cartão "${selectedCard?.title}" excluído!`, "info");
+            addToast(`Cartão "${selectedCard?.title}" excluído.`, "success");
 
             queryClient.setQueryData(cardsQuery().queryKey, (oldValue: Card[]) =>
                 oldValue.filter(card => card.id !== selectedCard?.id));
 
-            setSelectedCard(undefined);
-            setDeleteModalOpen(false);
+            closeDeleteModal();
         } catch (error) {
-            // 409: the card still has expenses or recurrences.
             if (isAxiosError(error) && error.response?.status === 409) {
-                addToast(`O cartão "${selectedCard?.title}" possui despesas e não pode ser excluído.`, "error");
+                setDeleteInUse(true); // The dialog stays open and explains why
             } else {
-                addToast(`Falha ao excluir "${selectedCard?.title}"!`, "error");
+                addToast(`Não foi possível excluir "${selectedCard?.title}". Tente novamente.`, "error");
             }
-            setDeleteModalOpen(false);
         }
     }
 
@@ -92,6 +129,11 @@ export default function Main() {
 
         // Invoice dates moved: refresh Despesas, Dashboard and Recorrências in every month.
         if (recalculatedExpenses > 0) await invalidateAfterRecurrenceChange();
+    }
+
+    function openNew() {
+        setSelectedCard(undefined);
+        setAddOrEditModalOpen(true);
     }
 
     return (
@@ -107,37 +149,39 @@ export default function Main() {
                 />
                 : null}
 
-            {deleteModalOpen ?
+            {deleteModalOpen && selectedCard ?
                 <DeleteModal
-                    title={`Excluir o cartão "${selectedCard?.title}"?`}
-                    description="Só é possível excluir cartões sem despesas ou recorrências vinculadas."
+                    title="Excluir cartão?"
+                    description={`${cardLabel(selectedCard)}. Só é possível excluir cartões sem despesas ou recorrências no crédito.`}
                     onDelete={deleteSelectedCard}
-                    onClose={() => setDeleteModalOpen(false)}
+                    onClose={closeDeleteModal}
+                    error={deleteInUse ? {
+                        title: "Este cartão ainda está em uso",
+                        description: "Há despesas ou recorrências no crédito com ele. Troque o cartão delas antes de excluir."
+                    } : undefined}
                 />
                 : null}
 
-            <div className="flex flex-col grid-cols-3 items-center w-full">
+            <div className="flex flex-col items-center w-full">
                 <div className="flex flex-col gap-3 md:flex-row md:justify-between md:items-center mb-4 w-full">
                     <div className="flex flex-col">
                         <span className="text-2xl md:text-3xl font-[600]">
                             Cartões
                         </span>
                         <span className="text-sm/6 text-neutral-600">
-                            Fatura de cada cartão no mês de {currentDate.toLocaleDateString("pt-BR", { month: "long" })}.
+                            {`Faturas que vencem em ${currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}.`}
                         </span>
                     </div>
 
-                    <div className="w-full md:w-max">
-                        <Button
-                            variant="primary"
-                            onClick={() => setAddOrEditModalOpen(true)}
-                        >
-                            <div className="flex items-center gap-2">
+                    {/* Outline: the sidebar "Adicionar despesa" is the one filled button. Not shown when empty (the empty state has it). */}
+                    {cards?.length ?
+                        <div className="w-full md:w-max">
+                            <Button variant="outline" onClick={openNew}>
                                 <Plus size={16} strokeWidth={3} />
-                                Adicionar cartão
-                            </div>
-                        </Button>
-                    </div>
+                                Novo cartão
+                            </Button>
+                        </div>
+                        : null}
                 </div>
 
                 {cards?.length === 0 ?
@@ -148,7 +192,10 @@ export default function Main() {
                             description="Cadastre um cartão para registrar compras no crédito."
                             actions={
                                 <div className="w-max">
-                                    <Button variant="primary" onClick={() => setAddOrEditModalOpen(true)}>Cadastrar cartão</Button>
+                                    <Button variant="primary" onClick={openNew}>
+                                        <Plus size={16} strokeWidth={3} />
+                                        Cadastrar cartão
+                                    </Button>
                                 </div>
                             }
                         />
@@ -156,58 +203,77 @@ export default function Main() {
                     : null}
 
                 {expensesFailed ?
-                    <div className="flex flex-wrap items-center justify-between gap-3 w-full mb-4 px-4 py-3 rounded-2xl bg-orange-50 border-1 border-orange-200 text-sm text-orange-700">
-                        <span>Não foi possível carregar os valores das faturas deste mês. Seus dados estão salvos.</span>
-                        <button type="button" className="font-[600] cursor-pointer hover:underline disabled:opacity-50" disabled={queries[0].isFetching} onClick={() => queries[0].refetch()}>
+                    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 w-full mb-4 px-4 py-3 rounded-2xl bg-orange-50 border-1 border-orange-200 text-sm text-orange-700">
+                        <span className="flex items-center gap-2">
+                            <TriangleAlert size={16} className="shrink-0" aria-hidden="true" />
+                            Não foi possível carregar os valores das faturas. Seus dados estão salvos.
+                        </span>
+                        <button type="button" className="flex items-center gap-1.5 font-[600] cursor-pointer hover:underline disabled:opacity-50" disabled={queries[0].isFetching} onClick={() => queries[0].refetch()}>
+                            <RefreshCw size={14} aria-hidden="true" />
                             {queries[0].isFetching ? "Carregando..." : "Tentar novamente"}
                         </button>
                     </div>
                     : null}
 
-                <div
-                    className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4 md:gap-6 w-full"
-                >
+                {/* Phones: 1 column. From md: as many 300px+ tiles per row as fit (3 at 1440px). */}
+                <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4 md:gap-6 w-full">
                     {
                         cards?.map(card => {
                             const invoice = invoiceOf(card);
 
                             return (
-                                <div key={`card-div-${card.id}`} className="col-span-1">
-                                    <CardSkeleton>
-                                        <div className="flex justify-between items-center gap-2 mb-6">
-                                            <div className="flex items-center gap-2 min-w-0">
-                                                <CardIcon color={card.color} />
-
-                                                <div className="flex flex-col min-w-0">
-                                                    <span className="text-base font-[600] break-words">
-                                                        {card.title}
-                                                    </span>
-                                                    <span className="text-[11px]/3 text-neutral-600">
-                                                        {card.lastFourDigits ? `•••• ${card.lastFourDigits} · ` : null}Fecha dia {card.closingDay} · vence dia {card.dueDay}
-                                                    </span>
-                                                    {expensesFailed ? <span className="text-[11px]/3 text-neutral-600">— compras</span> : isLoadingExpenses ?
-                                                        <LoadingSkeleton className="h-3 w-16 rounded-lg mt-1" />
-                                                        :
-                                                        <span className="text-[11px]/3 text-neutral-600">
-                                                            {invoice.count} {invoice.count === 1 ? "compra" : "compras"}
+                                <div key={`card-div-${card.id}`}>
+                                    <CardSkeleton padding={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+                                        <div className="flex flex-col h-full">
+                                            {/* Who */}
+                                            <div className="flex justify-between items-start gap-2 pt-4 pl-6 pr-3">
+                                                <div className="flex items-start gap-3 min-w-0">
+                                                    <CardIcon color={card.color} />
+                                                    <div className="flex flex-col min-w-0">
+                                                        <span className="text-base font-[600] break-words">{card.title}</span>
+                                                        <span className="text-[13px] text-neutral-600 tabular-nums">
+                                                            {card.lastFourDigits ? `•••• ${card.lastFourDigits}` : "Sem final cadastrado"}
                                                         </span>
-                                                    }
+                                                    </div>
                                                 </div>
+
+                                                <DropdownMenu label={`Mais opções para ${card.title}`} items={[
+                                                    { label: "Editar", icon: <Edit size={16} />, onSelect: () => { setSelectedCard(card); setAddOrEditModalOpen(true); } },
+                                                    { label: "Conferir fatura", icon: <FileSearch size={16} />, onSelect: () => navigate(`/cards/${card.id}/invoice-check`) },
+                                                    "separator",
+                                                    { label: "Excluir", icon: <Trash size={16} />, destructive: true, onSelect: () => { setSelectedCard(card); setDeleteInUse(false); setDeleteModalOpen(true); } }
+                                                ]} />
                                             </div>
 
-                                            <DropdownMenu label={`Mais opções para ${card.title}`} items={[
-                                                { label: "Editar", icon: <Edit size={16} />, onSelect: () => { setSelectedCard(card); setAddOrEditModalOpen(true); } },
-                                                { label: "Conferir fatura", icon: <FileSearch size={16} />, onSelect: () => navigate(`/cards/${card.id}/invoice-check`) },
-                                                "separator",
-                                                { label: "Excluir", icon: <Trash size={16} />, destructive: true, onSelect: () => { setSelectedCard(card); setDeleteModalOpen(true); } }
-                                            ]} />
-                                        </div>
+                                            {/* How much */}
+                                            <div className="flex flex-col gap-1 flex-1 px-6 pt-4 pb-4">
+                                                <span className="text-xs text-neutral-600">{`Fatura de ${monthName}`}</span>
+                                                {expensesFailed ?
+                                                    <>
+                                                        <span className="font-[600] text-3xl text-neutral-400" aria-hidden="true">—</span>
+                                                        <span className="text-xs text-neutral-600">Valor indisponível</span>
+                                                    </>
+                                                    : isLoadingExpenses ?
+                                                        <>
+                                                            <LoadingSkeleton className="h-9 w-36 rounded-lg" />
+                                                            <LoadingSkeleton className="h-3 w-20 rounded-lg mt-1" />
+                                                        </>
+                                                        :
+                                                        <>
+                                                            <span className="font-[600] text-3xl whitespace-nowrap tabular-nums">{formatMoney(String(invoice.totalCents))}</span>
+                                                            <span className="text-xs text-neutral-600">
+                                                                {invoice.count === 0 ? "Nenhuma compra nesta fatura" : `${invoice.count} ${invoice.count === 1 ? "compra" : "compras"}`}
+                                                            </span>
+                                                        </>
+                                                }
+                                            </div>
 
-                                        {expensesFailed ? <span className="font-[600] text-2xl text-neutral-400" aria-label="Valor indisponível">—</span> : isLoadingExpenses ?
-                                            <LoadingSkeleton className="h-8 w-32 rounded-lg" />
-                                            :
-                                            <span className="font-[600] text-2xl">{formatMoney(String(invoice.totalCents))}</span>
-                                        }
+                                            {/* When */}
+                                            <div className="flex items-center gap-2 px-6 py-3 border-t-1 border-slate-200 text-[13px] text-neutral-600">
+                                                <CalendarDays size={14} className="shrink-0" aria-hidden="true" />
+                                                <span>{invoiceDatesText(card, year, monthIndex)}</span>
+                                            </div>
+                                        </div>
                                     </CardSkeleton>
                                 </div>
                             );
