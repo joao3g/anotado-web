@@ -38,10 +38,14 @@ export function ColorPicker(props: ColorPickerProps) {
     const value = props.value.toUpperCase();
     // A color outside the palette (picked with "+", or saved before) shows on the last swatch, selected.
     const custom = /^[0-9A-F]{6}$/.test(value) && !PICKER_COLORS.some(color => color.hex === value) ? value : null;
+    const chosenName = PICKER_COLORS.find(color => color.hex === value)?.name ?? (custom ? "Outra cor" : "");
 
     return (
         <div className="flex flex-col gap-2">
-            <span className="font-[500] text-sm" id={labelId}>Cor</span>
+            {/* The chosen color's name next to the label: shown and read, not only seen. */}
+            <span className="font-[500] text-sm" id={labelId}>
+                Cor{chosenName ? <span className="font-[400] text-neutral-600">{` · ${chosenName}`}</span> : null}
+            </span>
             <div
                 role="radiogroup"
                 aria-labelledby={labelId}
@@ -60,7 +64,7 @@ export function ColorPicker(props: ColorPickerProps) {
                             aria-checked={selected}
                             aria-label={color.name}
                             title={color.name}
-                            className={`flex justify-center items-center size-10 rounded-full cursor-pointer transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${selected ? SELECTED_RING : ""}`}
+                            className={`flex justify-center items-center size-11 rounded-full cursor-pointer transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${selected ? SELECTED_RING : ""}`}
                             style={{ backgroundColor: `#${color.hex}` }}
                             onClick={() => props.onChange(color.hex)}
                         >
@@ -72,7 +76,7 @@ export function ColorPicker(props: ColorPickerProps) {
                 {/* Any color: the device's own color chooser. The real input is invisible but still focusable. */}
                 <label
                     title="Outra cor"
-                    className={`relative flex justify-center items-center size-10 rounded-full cursor-pointer transition-transform hover:scale-110 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${custom ? SELECTED_RING : "border-2 border-dashed border-slate-200 text-neutral-500"}`}
+                    className={`relative flex justify-center items-center size-11 rounded-full cursor-pointer transition-transform hover:scale-110 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${custom ? SELECTED_RING : "border-2 border-dashed border-slate-200 text-neutral-500"}`}
                     style={custom ? { backgroundColor: `#${custom}` } : undefined}
                 >
                     <input

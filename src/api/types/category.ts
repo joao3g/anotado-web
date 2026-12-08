@@ -19,6 +19,6 @@ export type CategoryUpdate = {
 
 export type CategoryCreate = {
     title: string
-    description: string
+    description?: string // Not asked in the form any more; saved ones are kept
     color: string
 }
