@@ -21,8 +21,11 @@ export const DateContext = createContext<DateContextType | null>(null)
 
 export type ToastType = "info" | "error" | "success";
 
+// One button inside the toast, e.g. "Ver mês" after saving an expense in another month.
+export type ToastAction = { label: string, onClick: () => void }
+
 type ToastContextType = {
-    addToast: (message: string, type?: ToastType) => void
+    addToast: (message: string, type?: ToastType, action?: ToastAction) => void
 }
 
 export const ToastContext = createContext<ToastContextType | null>(null);

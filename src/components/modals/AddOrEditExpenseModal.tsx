@@ -9,7 +9,8 @@ import { cardLabel } from "../../api/types/card";
 import { createExpense, updateExpense } from "../../api/services/expense.service";
 import { PaymentMethod, type Expense } from "../../api/types/expense";
 import { useToast } from "../../hooks/useToast";
-import { amountToCents, centsToAmountString, formatMoney, inputToCents } from "../../utils";
+import { useDate } from "../../hooks/useDate";
+import { amountToCents, centsToAmountString, formatMoney, inputToCents, monthOfDateString } from "../../utils";
 
 type AddOrEditExpenseModalProps = {
     onClose: () => void
@@ -43,6 +44,22 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
     const [saving, setSaving] = useState(false);
 
     const { addToast } = useToast();
+    const { currentDate, setCurrentDate } = useDate();
+
+    // Success toast. When the expense lands in another month than the one on screen (a Crédito purchase goes to
+    // the invoice's due month), it would seem to vanish: say which month and offer "Ver mês".
+    // The month comes from the due date string ("YYYY-MM-DD"), never from a Date parsed as UTC.
+    function toastSaved(message: string, dueDate: string) {
+        const savedMonth = monthOfDateString(dueDate);
+        const sameMonth = savedMonth.getFullYear() === currentDate.getFullYear() && savedMonth.getMonth() === currentDate.getMonth();
+        if (sameMonth) return addToast(message, "success");
+
+        const monthName = savedMonth.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+        addToast(paymentMethod === "CREDIT" ? message : `Despesa salva em ${monthName}.`, "success", {
+            label: "Ver mês",
+            onClick: () => setCurrentDate(savedMonth)
+        });
+    }
 
     async function insertOrUpdateExpense(event: React.FormEvent) {
         event.preventDefault(); // A <form>: no page reload
@@ -76,11 +93,11 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
                     // Card sent only when it changed (CREDIT only): the backend recomputes the invoice date when it is sent.
                     const card = paymentMethod === "CREDIT" && cardId !== props.data.card?.id ? cardId : undefined;
                     const dueDate = await updateExpense({ id: props.data.id, ...data, category: categoryId || undefined, card });
-                    addToast(paymentMethod === "CREDIT" && dueDate ? `Despesa editada. Está na fatura que vence em ${longDate(dueDate)}.` : "Despesa editada com sucesso!", "success");
+                    toastSaved(paymentMethod === "CREDIT" && dueDate ? `Despesa editada. Está na fatura que vence em ${longDate(dueDate.slice(0, 10))}.` : "Despesa editada com sucesso!", (dueDate ?? date).slice(0, 10));
                 }
                 else {
                     const dueDate = await createExpense({ ...data, category: categoryId, card: paymentMethod === "CREDIT" ? cardId : undefined });
-                    addToast(paymentMethod === "CREDIT" && dueDate ? `Despesa salva na fatura que vence em ${longDate(dueDate)}.` : "Despesa criada com sucesso!", "success");
+                    toastSaved(paymentMethod === "CREDIT" && dueDate ? `Despesa salva na fatura que vence em ${longDate(dueDate.slice(0, 10))}.` : "Despesa criada com sucesso!", (dueDate ?? date).slice(0, 10));
                 }
 
                 props.onSuccess();

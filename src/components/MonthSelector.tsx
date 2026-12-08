@@ -1,70 +1,53 @@
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { useDate } from "../hooks/useDate";
+import { isCurrentMonth } from "../utils";
 
-type MonthSelectorProps = {
-    // Compact: only "‹ Month Year ›", for the mobile top bar.
-    compact?: boolean
+// Day 13: adding or removing a month from the 31st would skip a month (31 Jan + 1 month = 3 Mar).
+function shiftMonth(date: Date, months: number) {
+    return new Date(date.getFullYear(), date.getMonth() + months, 13);
 }
 
-// Selected month (the "período" used by every monthly view). Used by the sidebar and the mobile top bar.
-export function MonthSelector(props: MonthSelectorProps) {
+// "‹ Dezembro de 2026 ›": the selected month (the "período" used by every monthly view).
+// Used in the sidebar (desktop) and the phone top bar. 44px arrow buttons.
+export function MonthSelector() {
     const { currentDate, setCurrentDate } = useDate();
-
-    function setNextMonth() {
-        const nextDate = new Date(currentDate);
-
-        nextDate.setDate(13);
-        nextDate.setMonth(nextDate.getMonth() + 1);
-
-        setCurrentDate(nextDate);
-    }
-
-    function setPreviousMonth() {
-        const previousDate = new Date(currentDate);
-
-        previousDate.setDate(13);
-        previousDate.setMonth(previousDate.getMonth() - 1);
-
-        setCurrentDate(previousDate);
-    }
 
     const monthLabel = currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
-    const selector = (
-        <div className="flex items-center justify-between">
-            <button
-                aria-label="Mês anterior"
-                className="size-8 flex items-center justify-center text-neutral-600 rounded-full cursor-pointer"
-                onClick={setPreviousMonth}
-            >
-                <ChevronLeft size={14} />
+    const arrowClass = "flex items-center justify-center size-11 shrink-0 rounded-full text-neutral-600 hover:bg-neutral-100 hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-brand";
+
+    return (
+        <div className="flex items-center justify-between gap-1 w-full">
+            <button type="button" aria-label="Mês anterior" className={arrowClass} onClick={() => setCurrentDate(shiftMonth(currentDate, -1))}>
+                <ChevronLeft size={18} />
             </button>
 
-            <span className="text-sm font-[600] whitespace-nowrap">{monthLabel[0].toUpperCase() + monthLabel.slice(1)}</span>
+            {/* aria-live: screen readers hear the new month after each arrow press. */}
+            <span aria-live="polite" className="text-sm font-[600] text-ink whitespace-nowrap">
+                {monthLabel[0].toUpperCase() + monthLabel.slice(1)}
+            </span>
 
-            <button
-                aria-label="Próximo mês"
-                className="size-8 flex items-center justify-center text-neutral-600 rounded-full cursor-pointer"
-                onClick={setNextMonth}
-            >
-                <ChevronRight size={14} />
+            <button type="button" aria-label="Próximo mês" className={arrowClass} onClick={() => setCurrentDate(shiftMonth(currentDate, 1))}>
+                <ChevronRight size={18} />
             </button>
         </div>
     );
+}
 
-    if (props.compact) return selector;
+// Shown only when another month is selected: one tap back to today's month.
+export function BackToCurrentMonth(props: { className?: string }) {
+    const { currentDate, setCurrentDate } = useDate();
+
+    if (isCurrentMonth(currentDate)) return null;
 
     return (
-        <div className="flex flex-col gap-4 px-6 py-4 bg-linear-to-t from-brand/5 to-white border-1 border-slate-200 rounded-3xl mx-4 mt-2">
-            <div className="flex justify-between">
-                <div className="flex gap-1 items-center">
-                    <Calendar size={12} />
-                    <span className="text-xs">PERÍODO</span>
-                </div>
-                <span className="text-brand text-xs underline cursor-pointer" onClick={() => setCurrentDate(new Date())}>Mês atual</span>
-            </div>
-
-            {selector}
-        </div>
+        <button
+            type="button"
+            className={`inline-flex items-center justify-center gap-2 h-11 md:h-9 px-3 rounded-full text-sm font-[500] text-brand hover:bg-brand/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand ${props.className ?? ""}`}
+            onClick={() => setCurrentDate(new Date())}
+        >
+            <Undo2 size={16} />
+            Voltar para o mês atual
+        </button>
     );
 }

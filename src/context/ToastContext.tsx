@@ -1,17 +1,20 @@
 import { useRef, useState, type ReactNode } from "react";
 import { CircleCheck, CircleX, Info, X } from "lucide-react";
-import { ToastContext, type ToastType } from "./contexts.ts";
+import { ToastContext, type ToastAction, type ToastType } from "./contexts.ts";
 
 type Toast = {
     id: number
     message: string
     type: ToastType
     duration: number // ms
+    action?: ToastAction
     isLeaving?: boolean
 }
 
 // Errors stay longer: they usually say what to do next.
 const DURATION: Record<ToastType, number> = { success: 3500, info: 3500, error: 5000 };
+// A toast with a button stays longer: the user needs time to read it and reach the button.
+const ACTION_DURATION = 7000;
 const LEAVE_ANIMATION_MS = 300;
 const MAX_VISIBLE = 3;
 
@@ -31,12 +34,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), LEAVE_ANIMATION_MS);
     }
 
-    function addToast(message: string, type: ToastType = "info") {
+    function addToast(message: string, type: ToastType = "info", action?: ToastAction) {
         const id = nextId.current++;
-        const duration = DURATION[type];
+        const duration = action ? ACTION_DURATION : DURATION[type];
 
         // Newest at the bottom; keep at most MAX_VISIBLE
-        setToasts(prev => [...prev, { id, message, type, duration }].slice(-MAX_VISIBLE));
+        setToasts(prev => [...prev, { id, message, type, duration, action }].slice(-MAX_VISIBLE));
 
         setTimeout(() => dismiss(id), duration);
     }
@@ -45,10 +48,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <ToastContext.Provider value={{ addToast }}>
             {children}
 
-            {/* Phones: full width at the top (below the notch). From sm: top-right, fixed width. */}
+            {/* Phones and tablets: full width at the top (below the notch), away from the thumb and the "+".
+                Desktop (lg, with the sidebar): bottom-right, fixed width, out of the way of page headers. */}
             <div
                 aria-live="polite"
-                className="fixed z-999 top-[calc(0.75rem+env(safe-area-inset-top))] left-3 right-3 sm:left-auto sm:right-4 sm:w-96 flex flex-col gap-2 pointer-events-none"
+                className="fixed z-999 top-[calc(0.75rem+env(safe-area-inset-top))] left-3 right-3 sm:left-auto sm:right-4 sm:w-96 lg:top-auto lg:bottom-4 flex flex-col gap-2 pointer-events-none"
             >
                 {toasts.map(t => {
                     const style = STYLES[t.type];
@@ -73,9 +77,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                                 {t.message}
                             </span>
 
+                            {t.action ?
+                                <button
+                                    type="button"
+                                    className="self-center shrink-0 h-9 px-3 rounded-full text-sm font-[600] text-brand hover:bg-brand/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand"
+                                    onClick={() => { t.action?.onClick(); dismiss(t.id); }}
+                                >
+                                    {t.action.label}
+                                </button>
+                                : null}
+
                             <button
                                 aria-label="Fechar aviso"
-                                className="flex justify-center items-center shrink-0 size-7 rounded-full text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
+                                className="flex justify-center items-center shrink-0 size-9 rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
                                 onClick={() => dismiss(t.id)}
                             >
                                 <X size={16} />
