@@ -537,7 +537,10 @@ export default function Main() {
                                             barGap={8}
                                             hidden
                                         />
-                                        <MonthTotalsTable data={incomesVsExpensesBarChartData} className="sr-only" />
+                                        {/* sr-only on a wrapper: a <table> ignores the 1px width of sr-only and made the whole page scroll sideways. */}
+                                        <div className="sr-only">
+                                            <MonthTotalsTable data={incomesVsExpensesBarChartData} />
+                                        </div>
                                     </CardSkeleton>
                                 </div>
 

@@ -55,7 +55,7 @@ export default function AppLayout() {
       <div className="flex flex-col flex-1 min-w-0 lg:ml-70">
         <MobileTopBar onMenuClick={() => setDrawerOpen(true)} menuButtonRef={menuButtonRef} drawerOpen={drawerOpen} />
 
-        <main id="conteudo" tabIndex={-1} className="flex-1 min-w-0 px-4 pt-4 pb-24 md:px-8 lg:px-12 lg:pb-8 xl:px-36 xl:pt-8 outline-none">
+        <main id="conteudo" tabIndex={-1} className="flex-1 min-w-0 px-4 pt-4 pb-24 md:px-8 lg:px-12 lg:pb-8 xl:px-12 2xl:px-36 xl:pt-8 outline-none">
           <Outlet />
         </main>
       </div>
