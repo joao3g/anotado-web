@@ -45,7 +45,9 @@ export function CustomPieChart(props: CustomPieChartProps) {
             <div className="relative w-full max-w-[220px] aspect-square" aria-hidden="true">
                 <PieChart style={{ width: '100%', height: '100%' }} responsive>
                     <Pie data={data} dataKey="value" innerRadius="70%" outerRadius="100%" />
+                    {/* zIndex: above the "Total" in the hole, which comes later in the page and was painted over it. */}
                     <Tooltip
+                        wrapperStyle={{ zIndex: 10 }}
                         contentStyle={{ borderRadius: 10, padding: 12 }}
                         formatter={(value) => typeof value === "number" ? formatMoney(String(value)) : value}
                     />
