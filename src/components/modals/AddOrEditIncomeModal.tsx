@@ -6,7 +6,8 @@ import { useToast } from "../../hooks/useToast";
 import { useDate } from "../../hooks/useDate";
 import type { Income } from "../../api/types/income";
 import { createIncome, updateIncome } from "../../api/services/income.service";
-import { amountToCents, centsToAmountString, formatMoney, inputToCents } from "../../utils";
+import { amountToCents, centsToAmountString, formatMoney, inputToCents, monthOfDateString } from "../../utils";
+import { TriangleAlert } from "lucide-react";
 
 type AddOrEditIncomeModalProps = {
     onClose: () => void
@@ -28,7 +29,7 @@ function monthTitle(value: string) {
 }
 
 export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
-    const { currentDate } = useDate();
+    const { currentDate, setCurrentDate } = useDate();
 
     const [title, setTitle] = useState(props.data?.title || "");
     // Integer cents: no float math in the form.
@@ -44,6 +45,11 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
 
     // True while the request runs: the button is disabled, so a double tap can't create the income twice.
     const [saving, setSaving] = useState(false);
+    // Shown next to each field (red text, aria-invalid). A field's error clears when it changes.
+    const [errors, setErrors] = useState<{ title?: string, amount?: string }>({});
+    // Editing into another month: said before saving (money moves between months).
+    const originalMonth = props.data ? `${props.data.date.slice(0, 7)}-01` : undefined;
+    const movesMonth = originalMonth !== undefined && date !== originalMonth;
 
     const { addToast } = useToast();
 
@@ -51,8 +57,16 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
         event.preventDefault(); // A <form>: no page reload
         if (saving) return;
 
-        if (!title.trim()) return addToast("Informe uma descrição.", "error");
-        if (amountCents <= 0) return addToast("Informe um valor maior que zero.", "error");
+        const found = {
+            amount: amountCents <= 0 ? "Informe um valor maior que zero." : undefined,
+            title: !title.trim() ? "Informe uma descrição." : undefined,
+        };
+        setErrors(found);
+        if (found.amount || found.title) {
+            // Focus the first field with a problem, after React draws the errors.
+            requestAnimationFrame(() => document.querySelector<HTMLElement>("[role=dialog] [aria-invalid=true]")?.focus());
+            return;
+        }
 
         setSaving(true);
 
@@ -64,13 +78,15 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
                 date
             };
 
-            if (props.data) {
-                await updateIncome({ id: props.data.id, ...data });
-                addToast("Entrada editada com sucesso!", "info");
-            }
-            else {
-                await createIncome(data);
-                addToast("Entrada criada com sucesso!", "info");
+            if (props.data) await updateIncome({ id: props.data.id, ...data });
+            else await createIncome(data);
+
+            // Saved into a month that is not on screen: it would seem to vanish, so say where it went.
+            const savedMonth = monthOfDateString(date);
+            if (savedMonth.getFullYear() === currentDate.getFullYear() && savedMonth.getMonth() === currentDate.getMonth()) {
+                addToast(props.data ? "Entrada editada." : "Entrada adicionada.", "success");
+            } else {
+                addToast(`Entrada salva em ${monthTitle(date)}.`, "success", { label: "Ver mês", onClick: () => setCurrentDate(savedMonth) });
             }
 
             props.onSuccess();
@@ -86,19 +102,21 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
         <Modal title={props.data ? "Editar entrada" : "Nova entrada"} description="Descubra de onde seu dinheiro vem — Salários, trabalhos autônomos, dividendos e mais." onClose={props.onClose} onSubmit={insertOrUpdateIncome}>
             <Input
                 type="text"
-                label="Descrição"
-                value={title}
-                onChange={(e) => { setTitle(e.target.value); }}
-                placeholder="Ex.: Salário"
+                label="Valor (R$)"
+                inputMode="numeric"
+                value={formatMoney(String(amountCents))}
+                onChange={(e) => { setAmountCents(inputToCents(e.target.value)); setErrors(current => ({ ...current, amount: undefined })); }}
+                error={errors.amount}
             />
 
             <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
                 <Input
                     type="text"
-                    label="Valor (R$)"
-                    inputMode="numeric"
-                    value={formatMoney(String(amountCents))}
-                    onChange={(e) => { setAmountCents(inputToCents(e.target.value)); }}
+                    label="Descrição"
+                    value={title}
+                    onChange={(e) => { setTitle(e.target.value); setErrors(current => ({ ...current, title: undefined })); }}
+                    placeholder="Ex.: Salário"
+                    error={errors.title}
                 />
 
                 <Select
@@ -108,21 +126,20 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
                 />
             </div>
 
+            {movesMonth && originalMonth ?
+                <div role="status" className="flex gap-2 items-center p-4 bg-orange-50 border-1 border-orange-200 rounded-3xl text-orange-700">
+                    <TriangleAlert size={18} className="shrink-0" aria-hidden="true" />
+                    <span className="text-xs">{`Esta entrada sai de ${monthTitle(originalMonth)} e passa para ${monthTitle(date)}.`}</span>
+                </div>
+                : null}
+
             <div className="flex flex-row justify-end gap-x-3 mt-2">
                 <div>
-                    <Button
-                        variant="secondary"
-                        type="button"
-                        onClick={props.onClose}
-                    >Cancelar</Button>
+                    <Button variant="secondary" type="button" onClick={props.onClose}>Cancelar</Button>
                 </div>
 
                 <div>
-                    <Button
-                        variant="primary"
-                        type="submit"
-                        disabled={saving}
-                    >{ saving ? "Salvando..." : props.data ? "Editar entrada" : "Cadastrar entrada" }</Button>
+                    <Button variant="primary" type="submit" disabled={saving}>{saving ? "Salvando..." : "Salvar entrada"}</Button>
                 </div>
             </div>
         </Modal>
