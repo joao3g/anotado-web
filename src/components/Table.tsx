@@ -1,8 +1,7 @@
 import { Circle, Edit, Trash } from "lucide-react"
-import { amountToCents, formatMoney, UNCATEGORIZED_COLOR, UNCATEGORIZED_TITLE } from "../utils"
+import { amountToCents, formatMoney, PAYMENT_METHOD_MAP, UNCATEGORIZED_COLOR, UNCATEGORIZED_TITLE } from "../utils"
 import { DropdownMenu, type DropdownMenuItem } from "./DropdownMenu"
 import type { Expense } from "../api/types/expense"
-import { cardLabel } from "../api/types/card"
 import { PaymentMethodBadge } from "./PaymentMethodBadge"
 import { Badge } from "./Badge"
 
@@ -80,6 +79,28 @@ export function BasicTable(props: BasicTableProps) {
     )
 }
 
+// "6 de dez." UTC: the stored date is UTC midnight, so local time (UTC-3) would show the day before.
+const shortDay = (date: string) => new Date(date).toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" });
+
+function RecurrenceBadge({ expense }: { expense: Expense }) {
+    if (!expense.recurrenceId) return null;
+    return (
+        <Badge variant="default">
+            {expense.recurrence?.totalInstallments ? `${expense.installmentNumber}/${expense.recurrence.totalInstallments}` : "Recorrente"}
+        </Badge>
+    );
+}
+
+// The card name may wrap; the "•••• 4821" part never wraps or gets cut, so the digits are always readable.
+function CardName({ card }: { card: NonNullable<Expense["card"]> }) {
+    return (
+        <span>
+            {card.title}
+            {card.lastFourDigits ? <span className="whitespace-nowrap">{` •••• ${card.lastFourDigits}`}</span> : null}
+        </span>
+    );
+}
+
 export function ExpensesTable(props: ExpensesTableProps) {
     // Only the actions the page passed: Editar, then Excluir last (red), with a divider between them.
     function menuItems(expense: Expense): DropdownMenuItem[] {
@@ -90,132 +111,135 @@ export function ExpensesTable(props: ExpensesTableProps) {
         return items;
     }
 
+    const hasOptions = Boolean(props.onEditClick || props.onDeleteClick);
+    // Integer cents: the total of the rows shown (the search result while searching).
+    const totalCents = props.data?.reduce((acc, expense) => acc + amountToCents(expense.amount), 0) ?? 0;
+    const totalText = `-${formatMoney(String(totalCents))}`;
+    const HEAD = "py-3 px-3 first:pl-6 text-left text-sm font-[400] text-neutral-600";
+    const CELL = "py-3 px-3 first:pl-6 align-middle";
+
     return (
-        <div className="flex flex-col gap-3 w-full">
-            <div className="hidden xl:flex justify-between items-center py-3 px-6 border-b-1 border-slate-200 last:border-0 last:pb-0">
-                <div className="flex justify-between w-full gap-6">
-                    <span className="text-sm text-neutral-600 flex-2">Descrição</span>
-                    <span className="text-sm text-neutral-600 flex-1">Categoria</span>
-                    <span className="text-sm text-neutral-600 flex-1">Forma de pagamento</span>
-                    <span className="text-sm text-neutral-600 flex-1">Data</span>
-                    <span className="text-sm text-neutral-600 flex-1">Vencimento</span>
-                    <span className="text-sm text-neutral-600 flex-1">Valor</span>
-                    {!props.onEditClick && !props.onDeleteClick ? null : <div className="px-4" />}
-                </div>
+        <>
+            {/* Desktop (xl and up): a real table, so screen readers can read rows and columns. */}
+            <table className="hidden xl:table w-full border-collapse">
+                <thead>
+                    <tr className="border-b-1 border-slate-200">
+                        <th scope="col" className={HEAD}>Descrição</th>
+                        <th scope="col" className={HEAD}>Categoria</th>
+                        <th scope="col" className={HEAD}>Pagamento</th>
+                        <th scope="col" className={HEAD}>Compra</th>
+                        <th scope="col" className={HEAD}>Vencimento</th>
+                        <th scope="col" className={`${HEAD} text-right`}>Valor</th>
+                        {hasOptions ? <th scope="col" className="w-14 pr-4"><span className="sr-only">Ações</span></th> : null}
+                    </tr>
+                </thead>
+                <tbody>
+                    {props.data?.map(expense => {
+                        const categoryColor = `#${expense.category?.color ?? UNCATEGORIZED_COLOR}`;
+                        // Debit and voucher are due on the purchase day: repeating the date hides the rows where it differs (credit).
+                        const sameDay = expense.transactionDate.slice(0, 10) === expense.dueDate.slice(0, 10);
 
-            </div>
-
-
-            {props.data?.map((expense, index) => {
-                const categoryColor = `#${expense.category?.color ?? UNCATEGORIZED_COLOR}`;
-                const categoryTitle = expense.category?.title ?? UNCATEGORIZED_TITLE;
-                const amountText = `-${formatMoney(String(amountToCents(expense.amount)))}`;
-                // UTC: the stored date is UTC midnight, so local time (UTC-3) would show the day before.
-                const formatDay = (date: string, month: "long" | "short") =>
-                    (new Date(date)).toLocaleDateString("pt-BR", { day: "numeric", month, timeZone: "UTC" });
-                const hasOptions = Boolean(props.onEditClick || props.onDeleteClick);
-                // Debit and voucher are due on the purchase day: repeating the date hides the rows where it differs (credit).
-                const sameDay = expense.transactionDate.slice(0, 10) === expense.dueDate.slice(0, 10);
-
-                const recurrenceBadge = expense.recurrenceId ?
-                    <Badge variant="default">
-                        {expense.recurrence?.totalInstallments ?
-                            `${expense.installmentNumber}/${expense.recurrence.totalInstallments}`
-                            : "Recorrente"}
-                    </Badge>
-                    : null;
-
-                return (
-                    <div
-                        key={`table-row-${index}`}
-                        className="w-full py-3 px-4 md:px-6 border-b-1 border-slate-200 last:border-0 last:pb-0"
-                    >
-                        {/* Phone and tablet layout */}
-                        <div className="flex xl:hidden justify-between items-start gap-3">
-                            <div className="flex flex-col gap-1.5 min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="text-base font-[600] break-words">
-                                        {expense.title}
-                                    </span>
-                                    {recurrenceBadge}
-                                </div>
-
-                                {expense.description ?
-                                    <span className="text-[11px] text-neutral-600">
-                                        {expense.description}
-                                    </span>
-                                    : null}
-
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <div className="flex items-center gap-1.5">
-                                        <Circle size={10} color={categoryColor} fill={categoryColor} />
-                                        <span className="text-xs text-neutral-600">{categoryTitle}</span>
+                        return (
+                            <tr key={expense.id} className="border-b-1 border-slate-200">
+                                <td className={CELL}>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-base font-[600] break-words">{expense.title}</span>
+                                        <RecurrenceBadge expense={expense} />
                                     </div>
-                                    <PaymentMethodBadge paymentMethod={expense.paymentMethod} card={expense.card} />
-                                </div>
-
-                                <span className="text-xs text-neutral-600">
-                                    {sameDay ? `Data ${formatDay(expense.transactionDate, "short")}` : `Data ${formatDay(expense.transactionDate, "short")} · Venc. ${formatDay(expense.dueDate, "short")}`}
-                                </span>
-                            </div>
-
-                            <div className="flex flex-col items-end gap-1 shrink-0">
-                                <span className="font-semibold text-sm text-red-600 whitespace-nowrap">
-                                    {amountText}
-                                </span>
-                                {hasOptions ? <DropdownMenu label={`Mais opções para ${expense.title}`} items={menuItems(expense)} /> : null}
-                            </div>
-                        </div>
-
-                        {/* Desktop layout (xl and up) */}
-                        <div className="hidden xl:flex justify-between w-full items-center gap-6">
-                            <div className="flex flex-col flex-2">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-base font-[600] break-words">
-                                        {expense.title}
+                                    {expense.description ? <span className="block text-[11px] text-neutral-600 break-words">{expense.description}</span> : null}
+                                </td>
+                                <td className={CELL}>
+                                    <span className="flex items-center gap-2 text-sm text-neutral-600">
+                                        <Circle size={10} color={categoryColor} fill={categoryColor} className="shrink-0" />
+                                        {expense.category?.title ?? UNCATEGORIZED_TITLE}
                                     </span>
-                                    {recurrenceBadge}
+                                </td>
+                                <td className={CELL}>
+                                    <div className="flex flex-col items-start gap-1">
+                                        <PaymentMethodBadge paymentMethod={expense.paymentMethod} card={expense.card} />
+                                        {expense.card ? <span className="text-[11px] text-neutral-600"><CardName card={expense.card} /></span> : null}
+                                    </div>
+                                </td>
+                                <td className={`${CELL} text-sm text-neutral-600 whitespace-nowrap`}>{shortDay(expense.transactionDate)}</td>
+                                <td className={`${CELL} text-sm whitespace-nowrap`}>
+                                    {sameDay ?
+                                        <span className="text-neutral-400" aria-label="Mesmo dia da compra" title="Mesmo dia da compra">—</span>
+                                        : <span className="text-ink font-[500]">{shortDay(expense.dueDate)}</span>}
+                                </td>
+                                <td className={`${CELL} text-right text-sm font-semibold text-red-600 whitespace-nowrap tabular-nums`}>
+                                    -{formatMoney(String(amountToCents(expense.amount)))}
+                                </td>
+                                {hasOptions ?
+                                    <td className="py-1 pr-4 w-14">
+                                        <DropdownMenu label={`Mais opções para ${expense.title}`} items={menuItems(expense)} />
+                                    </td>
+                                    : null}
+                            </tr>
+                        );
+                    })}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th scope="row" colSpan={5} className={`${CELL} text-left text-sm font-[600] text-ink`}>Total</th>
+                        <td className={`${CELL} text-right text-sm font-[700] text-red-600 whitespace-nowrap tabular-nums`}>{totalText}</td>
+                        {hasOptions ? <td /> : null}
+                    </tr>
+                </tfoot>
+            </table>
+
+            {/* Phones and tablets: each row is one tap target that opens the edit form (delete is inside it). */}
+            <ul className="xl:hidden">
+                {props.data?.map(expense => {
+                    const categoryColor = `#${expense.category?.color ?? UNCATEGORIZED_COLOR}`;
+                    const amountText = `-${formatMoney(String(amountToCents(expense.amount)))}`;
+                    const sameDay = expense.transactionDate.slice(0, 10) === expense.dueDate.slice(0, 10);
+
+                    const content = (
+                        <>
+                            <div className="flex justify-between items-start gap-3">
+                                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                    <span className="text-base font-[600] break-words min-w-0">{expense.title}</span>
+                                    <RecurrenceBadge expense={expense} />
                                 </div>
-                                <span className="text-[11px] text-neutral-600">
-                                    {expense.description}
-                                </span>
+                                <span className="font-semibold text-sm text-red-600 whitespace-nowrap tabular-nums shrink-0 pt-0.5">{amountText}</span>
                             </div>
 
-                            <div className="flex items-center gap-2 flex-1">
-                                <Circle size={10} color={categoryColor} fill={categoryColor} />
-                                <span className="text-sm text-neutral-600">
-                                    {categoryTitle}
-                                </span>
-                            </div>
+                            {expense.description ? <span className="block text-[11px] text-neutral-600 truncate">{expense.description}</span> : null}
 
-                            <div className="flex flex-col items-start gap-1 flex-1 min-w-0">
-                                <PaymentMethodBadge paymentMethod={expense.paymentMethod} card={expense.card} />
-                                {expense.card ? <span className="text-[11px] text-neutral-600 break-words max-w-full">{cardLabel(expense.card)}</span> : null}
-                            </div>
+                            <span className="flex flex-wrap items-center gap-x-1.5 mt-1 text-xs text-neutral-600">
+                                <Circle size={10} color={categoryColor} fill={categoryColor} className="shrink-0" />
+                                <span>{expense.category?.title ?? UNCATEGORIZED_TITLE}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="whitespace-nowrap">{shortDay(expense.transactionDate)}</span>
+                                {sameDay ? null : <><span aria-hidden="true">·</span><span className="whitespace-nowrap text-ink font-[500]">{`vence ${shortDay(expense.dueDate)}`}</span></>}
+                            </span>
 
-                            <div className="flex-1">
-                                <span className="text-neutral-600 text-sm whitespace-nowrap">
-                                    {formatDay(expense.transactionDate, "short")}
-                                </span>
-                            </div>
+                            <span className="block mt-0.5 text-xs text-neutral-600">
+                                {expense.card ? <>Crédito · <CardName card={expense.card} /></> : PAYMENT_METHOD_MAP[expense.paymentMethod]}
+                            </span>
+                        </>
+                    );
 
-                            <div className="flex-1">
-                                {sameDay ?
-                                    <span className="text-neutral-400 text-sm" aria-label="Mesmo dia da compra" title="Mesmo dia da compra">—</span>
-                                    : <span className="text-ink text-sm font-[500] whitespace-nowrap">{formatDay(expense.dueDate, "short")}</span>}
-                            </div>
-
-                            <div className="flex flex-1">
-                                <span className="font-semibold text-sm text-red-600 whitespace-nowrap">
-                                    {amountText}
-                                </span>
-                            </div>
-
-                            {hasOptions ? <DropdownMenu label={`Mais opções para ${expense.title}`} items={menuItems(expense)} /> : null}
-                        </div>
-                    </div>
-                )
-            })}
-        </div>
+                    return (
+                        <li key={expense.id} className="border-b-1 border-slate-200">
+                            {props.onEditClick ?
+                                <button
+                                    type="button"
+                                    aria-label={`Editar ${expense.title}, ${amountText}`}
+                                    className="block w-full py-3 px-4 md:px-6 text-left cursor-pointer hover:bg-neutral-100/60 active:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+                                    onClick={() => props.onEditClick?.(expense)}
+                                >
+                                    {content}
+                                </button>
+                                : <div className="py-3 px-4 md:px-6">{content}</div>}
+                        </li>
+                    );
+                })}
+                <li className="flex justify-between items-center gap-3 py-3 px-4 md:px-6 text-sm">
+                    <span className="font-[600] text-ink">Total</span>
+                    <span className="font-[700] text-red-600 whitespace-nowrap tabular-nums">{totalText}</span>
+                </li>
+            </ul>
+        </>
     )
 }

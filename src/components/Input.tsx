@@ -1,4 +1,4 @@
-import { ChevronDown, Ellipsis, Eye, EyeOff, Search } from "lucide-react";
+import { ChevronDown, Ellipsis, Eye, EyeOff, Search, X } from "lucide-react";
 import { useId, useState } from "react";
 
 interface CustomInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -105,16 +105,69 @@ export function MoreOptionButton({ ref, ...props }: MoreOptionButtonProps) {
     );
 }
 
-export function SearchInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+type SearchInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+    onClear?: () => void // Shows a "×" (Limpar busca) while there is text
+}
+
+export function SearchInput({ onClear, ...props }: SearchInputProps) {
     // focus-within on the wrapper: the ring shows around the icon and the field together.
     return (
-        <div className="flex items-center gap-2 w-full h-11 md:h-10 px-4 bg-white border-1 border-slate-200 rounded-full text-base md:text-sm transition-shadow focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/25">
+        <div className="flex items-center gap-2 w-full h-11 md:h-10 pl-4 pr-1 bg-white border-1 border-slate-200 rounded-full text-base md:text-sm transition-shadow focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/25">
             <Search size={16} className="text-neutral-600 shrink-0" />
             <input
                 {...props}
                 className="w-full bg-transparent text-ink placeholder:text-neutral-500 outline-none"
             />
+            {onClear && props.value ?
+                <button
+                    type="button"
+                    aria-label="Limpar busca"
+                    title="Limpar busca"
+                    className="flex justify-center items-center size-9 md:size-8 shrink-0 rounded-full text-neutral-500 hover:text-ink hover:bg-neutral-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand"
+                    onClick={onClear}
+                >
+                    <X size={16} />
+                </button>
+                : <span className="size-9 md:size-8 shrink-0" />}
         </div>
+    );
+}
+
+type SegmentedControlProps<T extends string> = {
+    label: string
+    options: { value: T, label: string, icon?: React.ReactNode }[]
+    value: T | undefined
+    onChange: (value: T) => void
+}
+
+// One choice out of a few, in a single row (shadcn "ToggleGroup" look). Native radio buttons inside:
+// arrow keys move the choice and screen readers hear "radio button, 2 of 3", with no extra code.
+export function SegmentedControl<T extends string>(props: SegmentedControlProps<T>) {
+    const name = useId();
+
+    return (
+        <fieldset className="flex flex-col gap-y-1 min-w-0">
+            <legend className="text-sm font-[500] mb-1">{props.label}</legend>
+            <div className="grid gap-1 p-1 rounded-full bg-neutral-100" style={{ gridTemplateColumns: `repeat(${props.options.length}, minmax(0, 1fr))` }}>
+                {props.options.map(option => (
+                    <label
+                        key={option.value}
+                        className="flex justify-center items-center gap-1.5 h-10 md:h-9 px-2 rounded-full text-sm font-[500] cursor-pointer text-neutral-600 hover:text-ink has-checked:bg-white has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-brand"
+                    >
+                        <input
+                            type="radio"
+                            name={name}
+                            value={option.value}
+                            checked={props.value === option.value}
+                            onChange={() => props.onChange(option.value)}
+                            className="sr-only"
+                        />
+                        {option.icon}
+                        <span className="truncate">{option.label}</span>
+                    </label>
+                ))}
+            </div>
+        </fieldset>
     );
 }
 

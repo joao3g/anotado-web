@@ -74,8 +74,23 @@ function filterExpenses(expenses: Expense[] | undefined, search: string) {
         PAYMENT_METHOD_MAP[expense.paymentMethod]
             .toLowerCase()
             .includes(normalizedSearch) ||
-        (expense.card?.title ?? "").toLowerCase().includes(normalizedSearch)
+        (expense.card?.title ?? "").toLowerCase().includes(normalizedSearch) ||
+        (expense.card?.lastFourDigits ?? "").includes(normalizedSearch)
     );
+}
+
+// "6 de dezembro de 2026". UTC: the stored date is UTC midnight, so local time (UTC-3) would show the day before.
+const longDay = (date: string) => new Date(date).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+// Names exactly what goes away, so nobody deletes the wrong row. An installment or a month of a recurrence
+// is not created again later (the recurrence only moves forward), so the others stay.
+function deleteDescription(expense: Expense) {
+    const what = `${formatMoney(String(amountToCents(expense.amount)))} · compra em ${longDay(expense.transactionDate)}`;
+    if (expense.recurrenceId && expense.recurrence?.totalInstallments) {
+        return `${what} · parcela ${expense.installmentNumber}/${expense.recurrence.totalInstallments}. Só esta parcela será removida; as outras continuam. Essa ação não pode ser desfeita.`;
+    }
+    if (expense.recurrenceId) return `${what}. Só este mês será removido; a recorrência continua. Essa ação não pode ser desfeita.`;
+    return `${what}. Os dashboards serão atualizados. Essa ação não pode ser desfeita.`;
 }
 
 export default function Main() {
@@ -129,15 +144,20 @@ export default function Main() {
                     }}
                     onSuccess={handleAddOrEdit}
                     data={selectedExpense}
+                    onDeleteClick={() => {
+                        // Edit form -> delete confirm. The expense stays selected for the dialog.
+                        setAddModalOpen(false);
+                        setDeleteModalOpen(true);
+                    }}
                 />
                 : null}
 
             {deleteModalOpen ?
                 <DeleteModal
                     title={`Excluir a despesa "${selectedExpense?.title}"?`}
-                    description="Essa despesa será permanentemente removida e seus dashboards serão atualizados imediatamente. Essa ação não pode ser desfeita."
+                    description={selectedExpense ? deleteDescription(selectedExpense) : ""}
                     onDelete={deleteSelectedExpense}
-                    onClose={() => setDeleteModalOpen(false)}
+                    onClose={() => { setDeleteModalOpen(false); setSelectedExpense(undefined); }}
                 />
                 : null}
 
@@ -173,16 +193,20 @@ export default function Main() {
                         query.data?.length ?
                             <div className="w-full">
                                 <CardSkeleton padding={{ left: 0, right: 0 }}>
-                                    <div className="flex flex-wrap items-center border-b-1 border-slate-200 px-4 md:pl-6 md:pr-0 pb-4 gap-2">
+                                    <div className="flex flex-wrap items-center border-b-1 border-slate-200 px-4 md:px-6 pb-4 gap-x-3 gap-y-2">
                                         <div className="w-full md:w-80">
                                             <SearchInput
                                                 placeholder="Buscar por despesas..."
                                                 aria-label="Buscar despesas"
                                                 value={search}
                                                 onChange={(e) => setSearch(e.target.value)}
+                                                onClear={() => setSearch("")}
                                             />
                                         </div>
-
+                                        {/* Read out by screen readers as the user types */}
+                                        <span aria-live="polite" className="text-xs text-neutral-600 empty:hidden">
+                                            {search ? `${tableData?.length ?? 0} de ${query.data.length}` : ""}
+                                        </span>
                                     </div>
 
                                     {search && !tableData?.length ?
