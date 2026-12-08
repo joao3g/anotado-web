@@ -99,7 +99,7 @@ export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {
     }
 
     return (
-        <Modal title={props.data ? "Editar entrada" : "Nova entrada"} description="Descubra de onde seu dinheiro vem — Salários, trabalhos autônomos, dividendos e mais." onClose={props.onClose} onSubmit={insertOrUpdateIncome}>
+        <Modal title={props.data ? "Editar entrada" : "Nova entrada"} description="Descubra de onde seu dinheiro vem — Salários, trabalhos autônomos, dividendos e mais." onClose={props.onClose} onSubmit={insertOrUpdateIncome} focusFirstField={!props.data}>
             <Input
                 type="text"
                 label="Valor (R$)"

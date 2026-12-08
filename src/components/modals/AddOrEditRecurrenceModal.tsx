@@ -177,6 +177,7 @@ export function AddOrEditRecurrenceModal(props: AddOrEditRecurrenceModalProps) {
             }
             onClose={props.onClose}
             onSubmit={save}
+            focusFirstField={!isEdit}
         >
             <Input
                 type="text"

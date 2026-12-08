@@ -168,6 +168,7 @@ export function AddOrEditExpenseModal(props: AddOrEditExpenseModalProps) {
             description={<>Mapeie o que você gasta. <br />Compras no crédito são debitadas apenas na data de vencimento.</>}
             onClose={props.onClose}
             onSubmit={insertOrUpdateExpense}
+            focusFirstField={!props.data}
         >
             {/* Valor first: it is what people know when they sit down to note an expense. */}
             <Input

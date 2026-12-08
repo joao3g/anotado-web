@@ -11,6 +11,9 @@ type ModalProps = {
     // Forms default to false: a stray tap outside must not throw away what was typed.
     closeOnBackdrop?: boolean
     size?: "md" | "xl"
+    // false: open on the dialog itself, not on the first field. Edit forms use it so a phone does not open
+    // its keyboard over half the form before the person has read it. Default true.
+    focusFirstField?: boolean
     children: React.ReactNode
 }
 
@@ -29,6 +32,8 @@ export function Modal(props: ModalProps) {
     // Latest onClose without re-running the effect (callers pass a new arrow function on every render).
     const onCloseRef = useRef(props.onClose);
     useEffect(() => { onCloseRef.current = props.onClose; });
+    // Read once, when the dialog opens.
+    const focusFirstField = props.focusFirstField ?? true;
 
     useEffect(() => {
         const previousFocus = document.activeElement as HTMLElement | null;
@@ -38,7 +43,7 @@ export function Modal(props: ModalProps) {
         // A marked element first (e.g. "Cancelar" in a delete dialog), then the first field (forms),
         // otherwise the dialog itself: a confirm dialog never starts on the red button.
         const firstField = dialog?.querySelector<HTMLElement>("[data-autofocus]")
-            ?? dialog?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea");
+            ?? (focusFirstField ? dialog?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea") : null);
         (firstField ?? dialog)?.focus();
 
         function handleKeyDown(event: KeyboardEvent) {
@@ -68,7 +73,7 @@ export function Modal(props: ModalProps) {
             // Back to the button that opened it (if it still exists, e.g. not inside a closed menu).
             if (previousFocus?.isConnected) previousFocus.focus();
         };
-    }, [id]);
+    }, [id, focusFirstField]);
 
     const cardProps = {
         ref: dialogRef as React.RefObject<never>,
