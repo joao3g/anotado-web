@@ -118,3 +118,12 @@ export const formatPhone = (digits: string) => {
 
     return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 };
+
+// Share of a total for charts: "26,8%", "< 0,1%" for spending that rounds to 0, "" when the total is 0.
+// Display only: rounded to 1 decimal, so the parts may not add up to exactly 100%. Never adjust amounts to fix that.
+export const formatShare = (cents: number, totalCents: number) => {
+    if (totalCents <= 0) return "";
+    const tenths = Math.round(cents * 1000 / totalCents);
+    if (cents > 0 && tenths === 0) return "< 0,1%";
+    return `${(tenths / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+};

@@ -1,4 +1,4 @@
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell } from 'recharts';
 import { formatMoney } from '../../utils';
 import { Circle } from 'lucide-react';
 
@@ -8,6 +8,9 @@ type ExpensesVsIncomesBarChartProps = {
         // Integer cents: no float math on money.
         expense: number
         income: number
+        // A month after the current one: only what is already registered (installments, recurrences).
+        // Drawn faded, so a low total is not read as "we will spend almost nothing".
+        partial?: boolean
     }[],
     legend?: {
         title: string
@@ -15,12 +18,19 @@ type ExpensesVsIncomesBarChartProps = {
         showChartLegend: boolean
     }
     aspectRatio?: number
+    hidden?: boolean // aria-hidden: when the same values are on the page as text
     barGap?: number
 }
 
 export function ExpensesVsIncomesBarChart(props: ExpensesVsIncomesBarChartProps) {
     const expenseColor = "#DE2A32";
     const incomeColor = "#009A4D";
+
+    // "Janeiro e Fevereiro: até agora (só o que já foi lançado)."
+    const partialMonths = props.data.filter(entry => entry.partial).map(entry => entry.name);
+    const partialNote = partialMonths.length ?
+        `${partialMonths.length === 1 ? partialMonths[0] : `${partialMonths.slice(0, -1).join(", ")} e ${partialMonths.at(-1)}`}: até agora (só o que já foi lançado).`
+        : "";
 
     const mappedLegend: Record<string, string> = {
         expense: "Despesa",
@@ -56,6 +66,8 @@ export function ExpensesVsIncomesBarChart(props: ExpensesVsIncomesBarChartProps)
                 </div>
                 : null }
 
+            {/* Values for screen readers: the page puts them in a table (MonthTotalsTable on the Dashboard). */}
+            <div aria-hidden={props.hidden ? true : undefined}>
             <BarChart
                 style={{ width: "100%", maxHeight: '70vh', aspectRatio: props.aspectRatio ?? 2 }}
                 responsive
@@ -91,10 +103,17 @@ export function ExpensesVsIncomesBarChart(props: ExpensesVsIncomesBarChartProps)
                     }}
                     cursor={{ fillOpacity: 0.3 }}
                 />
-                <Bar dataKey="expense" legendType="circle" fill={expenseColor} barSize={28} radius={[10, 10, 0, 0]} />
-                <Bar dataKey="income" legendType="circle" fill={incomeColor} barSize={28} radius={[10, 10, 0, 0]} />
+                <Bar dataKey="expense" legendType="circle" fill={expenseColor} barSize={28} radius={[10, 10, 0, 0]}>
+                    {props.data.map(entry => <Cell key={`expense-${entry.name}`} fillOpacity={entry.partial ? 0.35 : 1} />)}
+                </Bar>
+                <Bar dataKey="income" legendType="circle" fill={incomeColor} barSize={28} radius={[10, 10, 0, 0]}>
+                    {props.data.map(entry => <Cell key={`income-${entry.name}`} fillOpacity={entry.partial ? 0.35 : 1} />)}
+                </Bar>
                 {/* <RechartsDevtools /> */}
             </BarChart>
+            </div>
+
+            {partialNote ? <span className="text-xs text-neutral-600">{partialNote}</span> : null}
         </div>
     );
 };
