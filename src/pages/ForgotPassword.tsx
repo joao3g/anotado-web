@@ -42,7 +42,7 @@ export default function ForgotPasswordPage() {
         }
     }
 
-    const footer = <Link to="/" className={AUTH_LINK}>Voltar para o login</Link>;
+    const footer = <Link to="/login" className={AUTH_LINK}>Voltar para o login</Link>;
 
     if (sent) return (
         <AuthCard
@@ -51,7 +51,7 @@ export default function ForgotPasswordPage() {
             description={<>Se existir uma conta com <strong>{email.trim()}</strong>, enviamos um link para criar uma nova senha. Ele vale por 30 minutos.</>}
         >
             <p className="text-xs text-neutral-600">Não chegou? Veja a caixa de spam ou peça de novo em alguns minutos.</p>
-            <Button variant="primary" type="button" onClick={() => navigate("/")}>Voltar para o login</Button>
+            <Button variant="primary" type="button" onClick={() => navigate("/login")}>Voltar para o login</Button>
         </AuthCard>
     );
 

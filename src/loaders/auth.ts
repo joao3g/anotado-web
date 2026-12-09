@@ -4,7 +4,7 @@ export const authMiddleware = () => {
     const token = localStorage.getItem("token");
 
     if (!token) {
-        throw redirect("/");
+        throw redirect("/login");
     }
 
     return null;

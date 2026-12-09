@@ -88,7 +88,7 @@ export default function OnboardingPage() {
 
     function logout() {
         authContext.logout();
-        navigate("/");
+        navigate("/login");
     }
 
     const firstName = authContext.user?.name?.split(" ")[0];

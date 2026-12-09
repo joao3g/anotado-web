@@ -76,7 +76,7 @@ export function AccountMenu(props: AccountMenuProps) {
     function handleLogout() {
         setOpen(false);
         props.onBeforeNavigate?.();
-        navigate("/");
+        navigate("/login");
         logout();
     }
 

@@ -28,7 +28,17 @@ export { queryClient };
 
 export const router = createBrowserRouter([
     {
+        // Public landing page. Lazy: its code is a separate chunk, so people who use the app never download it.
         path: "/",
+        loader: () => {
+            if (localStorage.getItem("token")) throw redirect("/dashboard")
+        },
+        lazy: async () => ({ Component: (await import("./pages/Landing")).default }),
+        // While the landing chunk downloads on a first visit: the hero's teal, instead of a blank white page.
+        hydrateFallbackElement: <div className="min-h-screen bg-hero" />,
+    },
+    {
+        path: "/login",
         element: <LoginPage />,
         loader: () => {
             if (localStorage.getItem("token")) throw redirect("/dashboard")

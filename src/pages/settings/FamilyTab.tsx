@@ -283,7 +283,7 @@ function LeaveFamilyCard(props: { family: Family }) {
         try {
             await groupService.leaveFamily();
             authContext.logout(); // Also clears the cached data of this family
-            navigate("/");
+            navigate("/login");
             addToast("Você saiu da família.", "info");
         } catch (error) {
             addToast(getApiErrorMessage(error, "Não foi possível sair da família."), "error");
