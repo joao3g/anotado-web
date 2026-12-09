@@ -18,6 +18,8 @@ type ExpensesVsIncomesBarChartProps = {
         showChartLegend: boolean
     }
     aspectRatio?: number
+    // Fixed chart height in px (wins over aspectRatio): a page skeleton can then use the same number.
+    height?: number
     hidden?: boolean // aria-hidden: when the same values are on the page as text
     barGap?: number
 }
@@ -38,14 +40,15 @@ export function ExpensesVsIncomesBarChart(props: ExpensesVsIncomesBarChartProps)
     }
 
     return (
-        <div className="flex flex-col gap-4 w-full h-full justify-between">
+        <div className="flex flex-col w-full">
+            {/* Header 48px from sm (title + one line), like the other Dashboard cards and their skeletons. */}
             { props.legend ?
-                <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
+                <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:h-12 mb-3">
                     <div className="flex flex-col">
-                        <span className="text-lg font-[700]">
+                        <span className="text-lg/6 font-[700]">
                             {props.legend.title}
                         </span>
-                        <span className="text-xs text-neutral-600">
+                        <span className="text-xs/[18px] text-neutral-600">
                             {props.legend.description}
                         </span>
                     </div>
@@ -69,7 +72,7 @@ export function ExpensesVsIncomesBarChart(props: ExpensesVsIncomesBarChartProps)
             {/* Values for screen readers: the page puts them in a table (MonthTotalsTable on the Dashboard). */}
             <div aria-hidden={props.hidden ? true : undefined}>
             <BarChart
-                style={{ width: "100%", maxHeight: '70vh', aspectRatio: props.aspectRatio ?? 2 }}
+                style={props.height ? { width: "100%", height: props.height } : { width: "100%", maxHeight: '70vh', aspectRatio: props.aspectRatio ?? 2 }}
                 responsive
                 data={props.data}
                 barGap={props.barGap ?? 12}
@@ -113,7 +116,8 @@ export function ExpensesVsIncomesBarChart(props: ExpensesVsIncomesBarChartProps)
             </BarChart>
             </div>
 
-            {partialNote ? <span className="text-xs text-neutral-600">{partialNote}</span> : null}
+            {/* Always rendered: its line is kept even when empty, so the card height does not change between months. */}
+            <span className="block min-h-[18px] mt-2 text-xs/[18px] text-neutral-600">{partialNote}</span>
         </div>
     );
 };
