@@ -17,6 +17,13 @@
   --color-chart-2: #5E9C95;
   --color-chart-3: #B7C9C6;
 
+  /* Landing page hero (teal band). Its text stays light in both modes, so it has its own ink tokens
+     (brand-cream turns dark in dark mode). */
+  --color-hero: #0F5E59;
+  --color-hero-ink: #FFF6E5;    /* Main text and the filled button on the hero */
+  --color-hero-muted: #CFE3DF;  /* Secondary text on the hero: 5.7:1 on #0F5E59 */
+  --color-hero-accent: #9FE0D6; /* The highlighted word of the headline: 5.1:1 on #0F5E59 */
+
   /* Toasts: slide in from the top, and a bar that empties during the toast's duration */
   --animate-toast-in: toast-in 220ms ease-out;
   --animate-toast-progress: toast-progress linear forwards;
@@ -85,6 +92,10 @@
   --color-chart-1: #4DB6AA;
   --color-chart-2: #2E7D74;
   --color-chart-3: #5C6F6C;
+  --color-hero: #0E2B28;        /* Darker band, so the hero does not glow on a dark page */
+  --color-hero-ink: #FFF6E5;    /* Same as light: the band stays dark teal */
+  --color-hero-muted: #B9D3CF;
+  --color-hero-accent: #9FE0D6;
   --color-green-100: #12301F;
   --color-green-600: #4ADE80;
   --color-green-700: #6EE7A0;

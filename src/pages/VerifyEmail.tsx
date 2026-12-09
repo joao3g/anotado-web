@@ -59,7 +59,7 @@ export default function VerifyEmailPage() {
     const loggedIn = Boolean(authContext.user);
     const next = loggedIn
         ? { to: "/settings/profile", label: "Ir para o Perfil" }
-        : { to: "/", label: "Fazer login" };
+        : { to: "/login", label: "Fazer login" };
 
     if (status === "checking") return (
         <AuthCard title="Confirmando seu e-mail">
@@ -85,13 +85,13 @@ export default function VerifyEmailPage() {
 
     if (status === "ok") return (
         <AuthCard icon={<CircleCheck size={22} />} title="E-mail confirmado!" description="Agora é só fazer login.">
-            <Button variant="primary" type="button" onClick={() => navigate("/")}>Fazer login</Button>
+            <Button variant="primary" type="button" onClick={() => navigate("/login")}>Fazer login</Button>
         </AuthCard>
     );
 
     // Invalid, used or expired link: a small form to get a new one. Same answer whether or not the email has an account.
     return (
-        <AuthCard title="Link inválido" footer={<Link to="/" className={AUTH_LINK}>Ir para o login</Link>}>
+        <AuthCard title="Link inválido" footer={<Link to="/login" className={AUTH_LINK}>Ir para o login</Link>}>
             <FormAlert variant="warning">Este link é inválido, já foi usado ou expirou. Se o seu e-mail ainda não foi confirmado, peça um novo link.</FormAlert>
             <Input
                 type="email"

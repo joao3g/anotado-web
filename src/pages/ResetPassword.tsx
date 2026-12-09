@@ -57,7 +57,7 @@ export default function ResetPasswordPage() {
         try {
             await authService.resetPassword(token, newPassword);
             addToast("Senha alterada! Faça login com a nova senha.", "success");
-            navigate("/");
+            navigate("/login");
         } catch (error) {
             const message = getApiErrorMessage(error, "Não foi possível alterar a senha. Verifique sua conexão e tente de novo.");
             if (message.startsWith("Link inválido")) setLinkInvalid(true);
@@ -67,7 +67,7 @@ export default function ResetPasswordPage() {
         }
     }
 
-    const footer = <Link to="/" className={AUTH_LINK}>Voltar para o login</Link>;
+    const footer = <Link to="/login" className={AUTH_LINK}>Voltar para o login</Link>;
 
     if (linkInvalid) return (
         <AuthCard title="Link inválido" footer={footer}>

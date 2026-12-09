@@ -85,7 +85,7 @@ export default function RegisterPage() {
         >
             <p className="text-xs text-neutral-600">Não chegou? Veja a caixa de spam ou reenvie.</p>
             <div className="flex flex-col gap-3">
-                <Button variant="primary" type="button" onClick={() => navigate("/")}>Ir para o login</Button>
+                <Button variant="primary" type="button" onClick={() => navigate("/login")}>Ir para o login</Button>
                 <ResendVerificationButton email={sentTo} />
             </div>
         </AuthCard>
@@ -95,7 +95,7 @@ export default function RegisterPage() {
         <AuthCard
             title="Criar conta"
             description="Depois você entra na sua família ou cria uma nova."
-            footer={<span>Já tem conta? <Link to="/" className={AUTH_LINK}>Fazer login</Link></span>}
+            footer={<span>Já tem conta? <Link to="/login" className={AUTH_LINK}>Fazer login</Link></span>}
         >
             <form className="flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
                 {formError ? <FormAlert variant="error">{formError}</FormAlert> : null}
