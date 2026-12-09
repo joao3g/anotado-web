@@ -59,8 +59,8 @@ function getExpenseTableData(expenses: Expense[] | undefined) {
         });
 }
 
-// At most 6 rows (the skeleton shows 6): all categories when they fit, else the top 5 + "Outros (n)".
-const CATEGORY_ROWS = 6;
+// At most 8 rows (the skeleton shows 8): all categories when they fit, else the top 7 + "Outras categorias (n)".
+const CATEGORY_ROWS = 8;
 
 // Integer cents. The total is the sum of the rows, so the rows always add up to the "Total" line.
 function getCategoryRows(expensesSummarized: ExpenseSummarized | undefined) {
@@ -80,7 +80,7 @@ function getCategoryRows(expensesSummarized: ExpenseSummarized | undefined) {
     return {
         rows: [
             ...items.slice(0, CATEGORY_ROWS - 1),
-            { key: "others", name: `Outros (${rest.length})`, color: `#${UNCATEGORIZED_COLOR}`, cents: rest.reduce((acc, item) => acc + item.cents, 0) }
+            { key: "others", name: `Outras categorias (${rest.length})`, color: `#${UNCATEGORIZED_COLOR}`, cents: rest.reduce((acc, item) => acc + item.cents, 0) }
         ],
         totalCents
     };
@@ -281,10 +281,11 @@ type BarListRowProps = {
     cents: number
     totalCents: number
     dotColor?: string // Category color with "#": identity only, the name is next to it
+    barColor?: string // Category color with "#" for the bar; not set = brand
     children?: React.ReactNode // Lines under the row (the card invoices under Crédito)
 }
 
-// One 44px row: name and amount, then a one-color bar with the share at its end. The share sits on the bar line
+// One 44px row: name and amount, then a bar (category color, else brand) with the share at its end. The share sits on the bar line
 // (not next to the amount) so the name keeps room in the narrow desktop column (about 150px at 1024px).
 // The bar repeats the text, so it is aria-hidden.
 function BarListRow(props: BarListRowProps) {
@@ -302,7 +303,7 @@ function BarListRow(props: BarListRowProps) {
                 </div>
                 <div className="flex items-center gap-2">
                     <div aria-hidden="true" className="flex-1 h-1.5 rounded-full bg-neutral-100 overflow-hidden">
-                        <div className="h-full rounded-full bg-brand" style={{ width: `${width}%` }} />
+                        <div className={`h-full rounded-full ${props.barColor ? "" : "bg-brand"}`} style={{ width: `${width}%`, backgroundColor: props.barColor }} />
                     </div>
                     <span className="shrink-0 w-12 text-right whitespace-nowrap tabular-nums text-xs/4 text-neutral-600">{formatShare(props.cents, props.totalCents)}</span>
                 </div>
@@ -313,20 +314,20 @@ function BarListRow(props: BarListRowProps) {
 }
 
 function NoExpenses(props: { monthName: string }) {
-    return <p className="py-4 text-sm text-neutral-600">{`Nenhuma despesa em ${props.monthName}`}</p>;
+    return <p className="py-4 text-sm text-neutral-600">{`Nenhuma despesa registrada em ${props.monthName}`}</p>;
 }
 
 function CategoriesCard(props: { expensesSummarized: ExpenseSummarized | undefined, monthName: string }) {
     const { rows, totalCents } = getCategoryRows(props.expensesSummarized);
     return (
         <CardSkeleton>
-            <DashboardCardHeader title="Para onde foi o dinheiro" description={`Despesas de ${props.monthName} por categoria`} />
+            <DashboardCardHeader title="Despesas por categoria" description={`Distribuição dos gastos de ${props.monthName}`} />
             {rows.length === 0 || totalCents === 0 ?
                 <NoExpenses monthName={props.monthName} />
                 :
                 <>
                     <ul>
-                        {rows.map(row => <BarListRow key={row.key} name={row.name} cents={row.cents} totalCents={totalCents} dotColor={row.color} />)}
+                        {rows.map(row => <BarListRow key={row.key} name={row.name} cents={row.cents} totalCents={totalCents} dotColor={row.color} barColor={row.color} />)}
                     </ul>
                     <div className="flex justify-between items-center gap-3 h-[42px] mt-2 pt-3 border-t-1 border-slate-200 text-[13px]">
                         <span className="text-neutral-600">Total</span>
@@ -350,7 +351,7 @@ function InvoiceLine(props: { invoice: InvoiceRow }) {
                 {card?.lastFourDigits ? <span className="shrink-0 whitespace-nowrap">{`•••• ${card.lastFourDigits}`}</span> : null}
             </span>
             <span className="flex flex-wrap justify-between gap-x-3 text-xs">
-                <span className="text-neutral-600">fatura vence <span className="whitespace-nowrap">{shortDay(dueDate)}</span></span>
+                <span className="text-neutral-600">Vencimento em <span className="whitespace-nowrap">{shortDay(dueDate)}</span></span>
                 <span className="whitespace-nowrap tabular-nums font-[600]">{formatMoney(String(cents))}</span>
             </span>
         </li>
@@ -359,10 +360,9 @@ function InvoiceLine(props: { invoice: InvoiceRow }) {
 
 function PaymentMethodsCard(props: { expenses: Expense[] | undefined, monthName: string }) {
     const { methods, invoiceRows, totalCents } = getPaymentRows(props.expenses);
-    const monthTitle = props.monthName[0].toUpperCase() + props.monthName.slice(1);
     return (
         <CardSkeleton>
-            <DashboardCardHeader title="Como vocês pagaram" description={`${monthTitle}, por vencimento`} />
+            <DashboardCardHeader title="Formas de pagamento" description={`Despesas de ${props.monthName}, pela data de vencimento`} />
             {methods.length === 0 ?
                 <NoExpenses monthName={props.monthName} />
                 :
