@@ -25,16 +25,19 @@ type BasicTableProps = {
     }
 }
 
+// Fixed header (48px) and row heights (100px phones, 65px from md, border included): the Dashboard skeleton uses
+// the same numbers, so nothing jumps when the data arrives. Long text is clamped (2 lines on phones, 1 from md);
+// hover shows the full title.
 export function BasicTable(props: BasicTableProps) {
     return (
         <div className="flex flex-col gap-3 w-full">
-            <div className="flex justify-between items-start gap-3 px-6">
-                <div className="flex flex-col">
-                    <span className="text-md font-[600]">
+            <div className="flex justify-between items-start gap-3 h-12 px-6">
+                <div className="flex flex-col min-w-0">
+                    <span className="text-lg/6 font-[700] truncate">
                         {props.caption.title}
                     </span>
                     {props.caption.description ?
-                        <span className="text-xs text-neutral-600">
+                        <span className="text-xs/[18px] text-neutral-600 truncate">
                             {props.caption.description}
                         </span>
                         : null}
@@ -46,30 +49,26 @@ export function BasicTable(props: BasicTableProps) {
                 {
                     props.data.map((entry, index) => {
                         return (
-                            <div key={`basic-table-${index}`} className="items-center py-3 px-6 border-b-1 border-slate-200 last:border-0 last:pb-0">
-                                {
-                                    <div className="flex justify-between items-center gap-3">
-                                        <div className="flex gap-2 items-center min-w-0">
-                                            <div className="size-10 shrink-0 rounded-full flex items-center justify-center" style={{ backgroundColor: `${entry.color}33` }}>
-                                                <Circle color={entry.color} fill={entry.color} size={10} />
-                                            </div>
-
-                                            <div className="flex flex-col">
-                                                <span className="text-md font-[600]">
-                                                    {entry.title}
-                                                </span>
-                                                {entry.description ? <span className="text-xs text-neutral-600">
-                                                    {entry.description.map((description, index) => {
-                                                        if (index === (entry.description?.length ?? 0) - 1) return description;
-                                                        return `${description} · `;
-                                                    })}
-                                                </span> : null}
-                                            </div>
-                                        </div>
-
-                                        <span className="text-red-600 font-semibold text-sm whitespace-nowrap shrink-0">-{formatMoney(String(entry.valueCents))}</span>
+                            <div key={`basic-table-${index}`} className="flex justify-between items-center gap-3 h-[100px] md:h-[65px] px-6 border-t-1 border-slate-200">
+                                <div className="flex gap-2 items-center min-w-0">
+                                    <div className="size-10 shrink-0 rounded-full flex items-center justify-center" style={{ backgroundColor: `${entry.color}33` }}>
+                                        <Circle color={entry.color} fill={entry.color} size={10} />
                                     </div>
-                                }
+
+                                    <div className="flex flex-col min-w-0">
+                                        <span className="text-base/6 font-[600] break-words line-clamp-2 md:line-clamp-1" title={entry.title}>
+                                            {entry.title}
+                                        </span>
+                                        {entry.description ? <span className="text-xs text-neutral-600 break-words line-clamp-2 md:line-clamp-1">
+                                            {entry.description.map((description, index) => {
+                                                if (index === (entry.description?.length ?? 0) - 1) return description;
+                                                return `${description} · `;
+                                            })}
+                                        </span> : null}
+                                    </div>
+                                </div>
+
+                                <span className="text-red-600 font-semibold text-sm whitespace-nowrap shrink-0">-{formatMoney(String(entry.valueCents))}</span>
                             </div>
                         )
                     })

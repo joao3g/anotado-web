@@ -2,16 +2,14 @@ import { CardSkeleton } from '../components/CardSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { ExpensesVsIncomesBarChart } from '../components/charts/BarChart';
-import type { Expense, ExpenseSummarized } from '../api/types/expense';
+import type { Expense, ExpenseCard, ExpenseSummarized } from '../api/types/expense';
 import type { Income } from '../api/types/income';
 import { cardLabel } from '../api/types/card';
 import { amountToCents, centsToAmountString, formatMoney, formatShare, getMonthAndYearString, getMonthOffset, PAYMENT_METHOD_MAP, UNCATEGORIZED_COLOR, UNCATEGORIZED_TITLE } from '../utils';
 import { downloadCsv, toCsv } from '../csv';
 import { useToast } from '../hooks/useToast';
-import { ArrowDownRight, ArrowUpRight, CalendarOff, Download, Minus, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CalendarOff, CreditCard, Download, Minus, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { CustomPieChart } from '../components/charts/PieChart';
-import { PaymentMethodBar } from '../components/charts/PaymentMethodBar';
 import { Button } from '../components/Button';
 import { BasicTable } from '../components/Table';
 import { useDate } from '../hooks/useDate';
@@ -27,8 +25,19 @@ import { carryoverByMonthQuery, incomesByMonthQuery } from '../queries/incomes';
 // "2 de dez." UTC: the stored date is UTC midnight, so local time (UTC-3) would show the day before.
 const shortDay = (date: string) => new Date(date).toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" });
 
+// Desktop: two independent columns under the KPIs. self-start: a column is never stretched to the other's height
+// (the KPI row keeps stretching, so its cards stay the same height). Phones: the wrappers disappear (contents) and
+// each card keeps its order-*.
+const LEFT_COLUMN = "contents md:flex md:flex-col md:gap-6 md:col-span-4 md:self-start md:min-w-0";
+const RIGHT_COLUMN = "contents md:flex md:flex-col md:gap-6 md:col-span-2 md:self-start md:min-w-0";
+
+// Fixed chart height (not an aspect ratio), so the skeleton block has the same height at every width.
+const BAR_CHART_HEIGHT = 220;
+const BAR_CHART_HEIGHT_CLASS = "h-[220px]";
+
 // Latest added first. Sorts a copy: the array is the TanStack Query cache, shared with other pages.
-// Meta line like on Despesas: "Mercado · 2 de dez. · Crédito · Nubank •••• 4821 · vence 10 de dez."
+// Meta line: "Mercado · 2 de dez. · vence 10 de dez. · Nubank •••• 4821". For CREDIT the due date comes before
+// the card, so the line clamp on phones cuts the card name, never the date.
 function getExpenseTableData(expenses: Expense[] | undefined) {
     return expenses && [...expenses]
         .sort((a: Expense, b: Expense) => (new Date(b.createdAt)).getTime() - (new Date(a.createdAt)).getTime())
@@ -41,38 +50,78 @@ function getExpenseTableData(expenses: Expense[] | undefined) {
                 description: [
                     expense.category?.title ?? UNCATEGORIZED_TITLE,
                     shortDay(expense.transactionDate),
-                    // CREDIT: the card says it (shorter than "Crédito · Nubank •••• 4821"), and when its invoice is due.
-                    expense.card ? cardLabel(expense.card) : PAYMENT_METHOD_MAP[expense.paymentMethod],
-                    ...(sameDay ? [] : [`vence ${shortDay(expense.dueDate)}`])
+                    ...(sameDay ? [] : [`vence ${shortDay(expense.dueDate)}`]),
+                    // CREDIT: the card says it (shorter than "Crédito · Nubank •••• 4821").
+                    expense.card ? cardLabel(expense.card) : PAYMENT_METHOD_MAP[expense.paymentMethod]
                 ],
                 valueCents: amountToCents(expense.amount)
             }
         });
 }
 
-function getExpensesByCategoryPieData(expensesSummarized: ExpenseSummarized | undefined) {
-    const data: {
-        value: number,
-        fill: string,
-        name: string
-    }[] = [];
+// At most 6 rows (the skeleton shows 6): all categories when they fit, else the top 5 + "Outros (n)".
+const CATEGORY_ROWS = 6;
 
-    expensesSummarized?.summarizedByCategory.forEach(item => {
-        data.push({
-            value: amountToCents(item._sum.amount),
-            fill: "#" + (item.categoryColor ?? UNCATEGORIZED_COLOR),
-            name: item.categoryTitle ?? UNCATEGORIZED_TITLE
-        });
-    });
+// Integer cents. The total is the sum of the rows, so the rows always add up to the "Total" line.
+function getCategoryRows(expensesSummarized: ExpenseSummarized | undefined) {
+    const items = (expensesSummarized?.summarizedByCategory ?? [])
+        .map(item => ({
+            key: item.categoryId ?? "uncategorized",
+            name: item.categoryTitle ?? UNCATEGORIZED_TITLE,
+            color: `#${item.categoryColor ?? UNCATEGORIZED_COLOR}`,
+            cents: amountToCents(item._sum.amount)
+        }))
+        .sort((a, b) => b.cents - a.cents);
+    const totalCents = items.reduce((acc, item) => acc + item.cents, 0);
 
-    return data;
+    if (items.length <= CATEGORY_ROWS) return { rows: items, totalCents };
+
+    const rest = items.slice(CATEGORY_ROWS - 1);
+    return {
+        rows: [
+            ...items.slice(0, CATEGORY_ROWS - 1),
+            { key: "others", name: `Outros (${rest.length})`, color: `#${UNCATEGORIZED_COLOR}`, cents: rest.reduce((acc, item) => acc + item.cents, 0) }
+        ],
+        totalCents
+    };
 }
 
-function getExpensesByPaymentMethod(expensesSummarized: ExpenseSummarized | undefined) {
-    return (expensesSummarized?.summarizedByPaymentMethod ?? []).map(item => ({
-        paymentMethod: item.paymentMethod,
-        value: amountToCents(item._sum.amount)
-    }));
+type InvoiceRow = { key: string, card: ExpenseCard | null, dueDate: string, cents: number };
+
+// Payment methods and card invoices from the same list of the month's expenses (the one the Despesas KPI sums),
+// in integer cents. Crédito is the sum of its invoice lines, so they always match exactly.
+// One invoice line per card and due date: a card has two only when its due day changed (past rows keep theirs).
+function getPaymentRows(expenses: Expense[] | undefined) {
+    const otherCents = { DEBIT: 0, VOUCHER: 0 };
+    const invoices = new Map<string, InvoiceRow>();
+
+    for (const expense of expenses ?? []) {
+        const cents = amountToCents(expense.amount);
+        if (expense.paymentMethod === "CREDIT") {
+            // Text only ("YYYY-MM-DD"): no Date, so the day never shifts.
+            const dueDate = expense.dueDate.slice(0, 10);
+            const key = `${expense.card?.id ?? "none"}|${dueDate}`;
+            const invoice = invoices.get(key) ?? { key, card: expense.card, dueDate, cents: 0 };
+            invoice.cents += cents;
+            invoices.set(key, invoice);
+        } else {
+            otherCents[expense.paymentMethod] += cents;
+        }
+    }
+
+    const invoiceRows = [...invoices.values()].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.cents - a.cents);
+    const creditCents = invoiceRows.reduce((acc, invoice) => acc + invoice.cents, 0);
+    // Largest first; a method with nothing in the month is hidden.
+    const methods = ([
+        { paymentMethod: "CREDIT", cents: creditCents },
+        { paymentMethod: "DEBIT", cents: otherCents.DEBIT },
+        { paymentMethod: "VOUCHER", cents: otherCents.VOUCHER }
+    ] as const)
+        .filter(method => method.cents > 0)
+        .sort((a, b) => b.cents - a.cents);
+    const totalCents = methods.reduce((acc, method) => acc + method.cents, 0);
+
+    return { methods, invoiceRows, totalCents };
 }
 
 // Months as a number (year * 12 + month) to compare them without parsing dates.
@@ -217,7 +266,148 @@ function MonthTotalsTable(props: { data: BarChartRow[], className?: string }) {
     );
 }
 
-// Same shape and the same phone order (order-*) as the loaded page, so nothing jumps when the data arrives.
+// Card title + one line, fixed at 48px so the skeleton header has the same height.
+function DashboardCardHeader(props: { title: string, description: string }) {
+    return (
+        <div className="flex flex-col h-12 mb-3 min-w-0">
+            <span className="text-lg/6 font-[700] truncate">{props.title}</span>
+            <span className="text-xs/[18px] text-neutral-600 truncate">{props.description}</span>
+        </div>
+    );
+}
+
+type BarListRowProps = {
+    name: string
+    cents: number
+    totalCents: number
+    dotColor?: string // Category color with "#": identity only, the name is next to it
+    children?: React.ReactNode // Lines under the row (the card invoices under Crédito)
+}
+
+// One 44px row: name and amount, then a one-color bar with the share at its end. The share sits on the bar line
+// (not next to the amount) so the name keeps room in the narrow desktop column (about 150px at 1024px).
+// The bar repeats the text, so it is aria-hidden.
+function BarListRow(props: BarListRowProps) {
+    // Display only (float is fine for a width); the money is the formatted text.
+    const width = props.totalCents > 0 ? Math.min(100, props.cents * 100 / props.totalCents) : 0;
+    return (
+        <li>
+            <div className="flex flex-col justify-center gap-1 h-11">
+                <div className="flex justify-between items-center gap-3 text-[13px]">
+                    <span className="flex items-center gap-2 min-w-0">
+                        {props.dotColor ? <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: props.dotColor }} /> : null}
+                        <span className="truncate" title={props.name}>{props.name}</span>
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap tabular-nums font-[600]">{formatMoney(String(props.cents))}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div aria-hidden="true" className="flex-1 h-1.5 rounded-full bg-neutral-100 overflow-hidden">
+                        <div className="h-full rounded-full bg-brand" style={{ width: `${width}%` }} />
+                    </div>
+                    <span className="shrink-0 w-12 text-right whitespace-nowrap tabular-nums text-xs/4 text-neutral-600">{formatShare(props.cents, props.totalCents)}</span>
+                </div>
+            </div>
+            {props.children}
+        </li>
+    );
+}
+
+function NoExpenses(props: { monthName: string }) {
+    return <p className="py-4 text-sm text-neutral-600">{`Nenhuma despesa em ${props.monthName}`}</p>;
+}
+
+function CategoriesCard(props: { expensesSummarized: ExpenseSummarized | undefined, monthName: string }) {
+    const { rows, totalCents } = getCategoryRows(props.expensesSummarized);
+    return (
+        <CardSkeleton>
+            <DashboardCardHeader title="Para onde foi o dinheiro" description={`Despesas de ${props.monthName} por categoria`} />
+            {rows.length === 0 || totalCents === 0 ?
+                <NoExpenses monthName={props.monthName} />
+                :
+                <>
+                    <ul>
+                        {rows.map(row => <BarListRow key={row.key} name={row.name} cents={row.cents} totalCents={totalCents} dotColor={row.color} />)}
+                    </ul>
+                    <div className="flex justify-between items-center gap-3 h-[42px] mt-2 pt-3 border-t-1 border-slate-200 text-[13px]">
+                        <span className="text-neutral-600">Total</span>
+                        <span className="whitespace-nowrap tabular-nums font-[700]">{formatMoney(String(totalCents))}</span>
+                    </div>
+                </>
+            }
+        </CardSkeleton>
+    );
+}
+
+// "Nubank" may be cut ("…"), the "•••• 4821" never is. Same format as cardLabel().
+// Second line wraps (amount under the date) in the narrow desktop column instead of hiding the card name.
+function InvoiceLine(props: { invoice: InvoiceRow }) {
+    const { card, dueDate, cents } = props.invoice;
+    return (
+        <li className="flex flex-col justify-center min-h-10 py-0.5">
+            <span className="flex items-center gap-1 min-w-0 text-[13px] font-[500]" title={card ? cardLabel(card) : undefined}>
+                <CreditCard size={13} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{card ? card.title : "Cartão não informado"}</span>
+                {card?.lastFourDigits ? <span className="shrink-0 whitespace-nowrap">{`•••• ${card.lastFourDigits}`}</span> : null}
+            </span>
+            <span className="flex flex-wrap justify-between gap-x-3 text-xs">
+                <span className="text-neutral-600">fatura vence <span className="whitespace-nowrap">{shortDay(dueDate)}</span></span>
+                <span className="whitespace-nowrap tabular-nums font-[600]">{formatMoney(String(cents))}</span>
+            </span>
+        </li>
+    );
+}
+
+function PaymentMethodsCard(props: { expenses: Expense[] | undefined, monthName: string }) {
+    const { methods, invoiceRows, totalCents } = getPaymentRows(props.expenses);
+    const monthTitle = props.monthName[0].toUpperCase() + props.monthName.slice(1);
+    return (
+        <CardSkeleton>
+            <DashboardCardHeader title="Como vocês pagaram" description={`${monthTitle}, por vencimento`} />
+            {methods.length === 0 ?
+                <NoExpenses monthName={props.monthName} />
+                :
+                <ul>
+                    {methods.map(method => (
+                        <BarListRow key={method.paymentMethod} name={PAYMENT_METHOD_MAP[method.paymentMethod]} cents={method.cents} totalCents={totalCents}>
+                            {method.paymentMethod === "CREDIT" && invoiceRows.length ?
+                                <ul aria-label="Faturas dos cartões" className="mt-0.5 mb-1 ml-[18px] pl-3 border-l-2 border-slate-200">
+                                    {invoiceRows.map(invoice => <InvoiceLine key={invoice.key} invoice={invoice} />)}
+                                </ul>
+                                : null}
+                        </BarListRow>
+                    ))}
+                </ul>
+            }
+        </CardSkeleton>
+    );
+}
+
+function HeaderSkeleton() {
+    return (
+        <div className="flex flex-col gap-2 h-12 mb-3 pt-[3px]">
+            <LoadingSkeleton className="h-[18px] w-full max-w-44 rounded-lg" />
+            <LoadingSkeleton className="h-3 w-full max-w-28 rounded-lg" />
+        </div>
+    );
+}
+
+function BarRowSkeleton() {
+    return (
+        <div className="flex flex-col justify-center gap-2 h-11">
+            <div className="flex justify-between gap-3">
+                <LoadingSkeleton className="h-3 w-2/5 rounded-lg" />
+                <LoadingSkeleton className="h-3 w-1/4 rounded-lg" />
+            </div>
+            <div className="flex items-center gap-2">
+                <LoadingSkeleton className="flex-1 h-1.5 rounded-full" />
+                <LoadingSkeleton className="w-10 h-2.5 rounded-lg" />
+            </div>
+        </div>
+    );
+}
+
+// Same columns, phone order (order-*) and card heights as the loaded page (fixed headers, rows and chart),
+// so nothing jumps when the data arrives.
 function DashboardSkeleton() {
     return (
         <>
@@ -225,79 +415,84 @@ function DashboardSkeleton() {
                 <div key={`dashboard-card-skeleton-${index}`} className={index === 0 ? "col-span-2 order-1 md:order-none" : `col-span-1 md:col-span-2 ${index === 1 ? "order-2" : "order-3"} md:order-none`}>
                     <CardSkeleton>
                         <LoadingSkeleton className="size-10 rounded-full" />
-                        {/* w-full + max-w: never wider than a half-width phone card */}
-                        <div className="flex flex-col gap-2 mt-4 md:mt-6">
-                            <LoadingSkeleton className="h-3 w-full max-w-28 rounded-lg" />
-                            <LoadingSkeleton className="h-8 w-full max-w-40 rounded-lg" />
-                            <LoadingSkeleton className="h-3 w-full max-w-36 rounded-lg" />
+                        {/* w-full + max-w: never wider than a half-width phone card. Line boxes as tall as KpiCard's
+                            label (20px), amount (36px, 28px half width on phones) and comparison (16px; usually 2 lines
+                            in a half-width phone card). */}
+                        <div className="flex flex-col gap-1 mt-4 md:mt-6">
+                            <div className="flex items-center h-5"><LoadingSkeleton className="h-3 w-full max-w-28 rounded-lg" /></div>
+                            <div className={`flex items-center ${index === 0 ? "h-9" : "h-7 md:h-9"}`}><LoadingSkeleton className="h-6 md:h-8 w-full max-w-40 rounded-lg" /></div>
+                            <div className={`flex items-center ${index === 0 ? "h-4" : "h-8 md:h-4"}`}><LoadingSkeleton className="h-3 w-full max-w-36 rounded-lg" /></div>
                         </div>
                     </CardSkeleton>
                 </div>
             ))}
 
-            <div className="hidden md:block md:col-span-4">
-                <CardSkeleton>
-                    <div className="flex flex-col gap-2 mb-4">
-                        <LoadingSkeleton className="h-5 w-48 rounded-lg" />
-                        <LoadingSkeleton className="h-3 w-36 rounded-lg" />
-                    </div>
-                    <LoadingSkeleton className="h-60 w-full rounded-xl" />
-                </CardSkeleton>
-            </div>
-
-            <div className="col-span-2 order-5 md:order-none">
-                <CardSkeleton>
-                    <div className="flex flex-col gap-2 mb-4">
-                        <LoadingSkeleton className="h-5 w-40 rounded-lg" />
-                        <LoadingSkeleton className="h-3 w-28 rounded-lg" />
-                    </div>
-                    <LoadingSkeleton className="size-40 rounded-full mx-auto mb-4" />
-                    <div className="flex flex-col gap-2">
-                        {[0, 1, 2].map(index => (
-                            <LoadingSkeleton key={`dashboard-pie-line-${index}`} className="h-3 w-full rounded-lg" />
-                        ))}
-                    </div>
-                </CardSkeleton>
-            </div>
-
-            <div className="col-span-2 md:col-span-4 order-4 md:order-none">
-                <CardSkeleton padding={{ left: 0, right: 0 }}>
-                    <div className="flex flex-col gap-2 px-6 mb-3">
-                        <LoadingSkeleton className="h-5 w-40 rounded-lg" />
-                        <LoadingSkeleton className="h-3 w-56 rounded-lg" />
-                    </div>
-
-                    {[0, 1, 2, 3, 4, 5].map(index => (
-                        <div
-                            key={`dashboard-table-skeleton-${index}`}
-                            className="flex justify-between items-center py-3 px-6 border-b-1 border-slate-200 last:border-0"
-                        >
-                            <div className="flex gap-2 items-center">
-                                <LoadingSkeleton className="size-10 rounded-full" />
-                                <div className="flex flex-col gap-2">
-                                    <LoadingSkeleton className="h-4 w-32 rounded-lg" />
-                                    <LoadingSkeleton className="h-3 w-48 rounded-lg" />
-                                </div>
-                            </div>
-                            <LoadingSkeleton className="h-4 w-20 rounded-lg" />
+            <div className={LEFT_COLUMN}>
+                <div className="col-span-2 order-4 md:order-none">
+                    <CardSkeleton padding={{ left: 0, right: 0, bottom: 0 }}>
+                        <div className="px-6">
+                            <HeaderSkeleton />
                         </div>
-                    ))}
-                </CardSkeleton>
+                        {[0, 1, 2, 3, 4, 5].map(index => (
+                            <div
+                                key={`dashboard-table-skeleton-${index}`}
+                                className="flex justify-between items-center gap-3 h-[100px] md:h-[65px] px-6 border-t-1 border-slate-200"
+                            >
+                                <div className="flex flex-1 gap-2 items-center min-w-0">
+                                    <LoadingSkeleton className="size-10 shrink-0 rounded-full" />
+                                    <div className="flex flex-col flex-1 gap-2">
+                                        <LoadingSkeleton className="h-3.5 w-2/5 rounded-lg" />
+                                        <LoadingSkeleton className="h-3 w-3/5 rounded-lg" />
+                                    </div>
+                                </div>
+                                <LoadingSkeleton className="h-3.5 w-18 shrink-0 rounded-lg" />
+                            </div>
+                        ))}
+                    </CardSkeleton>
+                </div>
+
+                <div className="hidden md:block">
+                    <CardSkeleton>
+                        <HeaderSkeleton />
+                        <LoadingSkeleton className={`${BAR_CHART_HEIGHT_CLASS} w-full rounded-xl`} />
+                        {/* The "até agora" note line, kept empty */}
+                        <div className="h-[18px] mt-2" />
+                    </CardSkeleton>
+                </div>
             </div>
 
-            <div className="col-span-2 order-6 md:order-none">
-                <CardSkeleton>
-                    <div className="flex flex-col gap-2 mb-4">
-                        <LoadingSkeleton className="h-5 w-48 rounded-lg" />
-                        <LoadingSkeleton className="h-3 w-28 rounded-lg" />
-                    </div>
-                    <LoadingSkeleton className="h-3 w-full rounded-full mb-4" />
-                    <div className="flex flex-col gap-2">
-                        {[0, 1, 2].map(index => (
-                            <LoadingSkeleton key={`dashboard-pie2-line-${index}`} className="h-3 w-full rounded-lg" />
-                        ))}
-                    </div>
-                </CardSkeleton>
+            <div className={RIGHT_COLUMN}>
+                <div className="col-span-2 order-5 md:order-none">
+                    <CardSkeleton>
+                        <HeaderSkeleton />
+                        {Array.from({ length: CATEGORY_ROWS }, (_, index) => <BarRowSkeleton key={`dashboard-category-skeleton-${index}`} />)}
+                        <div className="flex justify-between items-center gap-3 h-[42px] mt-2 pt-3 border-t-1 border-slate-200">
+                            <LoadingSkeleton className="h-3 w-12 rounded-lg" />
+                            <LoadingSkeleton className="h-3 w-24 rounded-lg" />
+                        </div>
+                    </CardSkeleton>
+                </div>
+
+                <div className="col-span-2 order-6 md:order-none">
+                    <CardSkeleton>
+                        <HeaderSkeleton />
+                        <BarRowSkeleton />
+                        {/* Two card invoices: the usual case. The real count varies; this is the last card of its column. */}
+                        <div className="mt-0.5 mb-1 ml-[18px] pl-3 border-l-2 border-slate-200">
+                            {[0, 1].map(index => (
+                                <div key={`dashboard-invoice-skeleton-${index}`} className="flex flex-col justify-center gap-1.5 h-10">
+                                    <LoadingSkeleton className="h-3 w-3/5 rounded-lg" />
+                                    <div className="flex justify-between gap-3">
+                                        <LoadingSkeleton className="h-2.5 w-2/5 rounded-lg" />
+                                        <LoadingSkeleton className="h-2.5 w-16 rounded-lg" />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <BarRowSkeleton />
+                        <BarRowSkeleton />
+                    </CardSkeleton>
+                </div>
             </div>
 
             {/* Phones: the months table (the bar chart is desktop only) */}
@@ -397,8 +592,6 @@ export default function Main() {
     const previousMonthName = getMonthOffset(currentDate, -1).toLocaleDateString("pt-BR", { month: "long" });
 
     const tableData = getExpenseTableData(data.expenses);
-    const expensesByCategoryPieData = getExpensesByCategoryPieData(data.expensesSummarized);
-    const expensesByPaymentMethod = getExpensesByPaymentMethod(data.expensesSummarized);
     const incomesVsExpensesBarChartData = getIncomesVsExpensesBarChartData(new Date(currentDate), data.expensesTotalCents, data.incomesTotalCents);
 
     const hasMonthData = Boolean(data.incomes?.length || data.expenses?.length);
@@ -468,7 +661,7 @@ export default function Main() {
             </div>
             {/* Phones: 2 columns (Entradas | Despesas side by side), everything else full width, in the order
                 people ask: Saldo, Entradas/Despesas, Últimas despesas, categorias, forma de pagamento, meses.
-                From md: the 6-column grid in source order (order classes reset). */}
+                From md: the KPI row, then two independent columns (LEFT_COLUMN, RIGHT_COLUMN; order classes reset). */}
             <div className="grid grid-cols-2 md:grid-cols-6 gap-4 md:gap-6 w-full">
                 {
                     isLoading ?
@@ -532,56 +725,50 @@ export default function Main() {
                                     </KpiCard>
                                 </div>
 
-                                {/* Desktop chart. Its values are in a table for screen readers (visible on phones, below). */}
-                                <div className="hidden md:block md:col-span-4">
-                                    <CardSkeleton>
-                                        <ExpensesVsIncomesBarChart
-                                            data={incomesVsExpensesBarChartData}
-                                            legend={{ title: "Entradas vs Despesas", description: barChartDescription, showChartLegend: true }}
-                                            aspectRatio={2.5}
-                                            barGap={8}
-                                            hidden
-                                        />
-                                        {/* sr-only on a wrapper: a <table> ignores the 1px width of sr-only and made the whole page scroll sideways. */}
-                                        <div className="sr-only">
-                                            <MonthTotalsTable data={incomesVsExpensesBarChartData} />
-                                        </div>
-                                    </CardSkeleton>
-                                </div>
+                                <div className={LEFT_COLUMN}>
+                                    <div className="col-span-2 order-4 md:order-none">
+                                        {/* No bottom padding: the rows have fixed heights and the last one ends the card. */}
+                                        <CardSkeleton padding={{ left: 0, right: 0, bottom: 0 }}>
+                                            {tableData ?
+                                                <BasicTable
+                                                    caption={{
+                                                        title: "Últimas despesas",
+                                                        description: `Lançadas por último em ${monthName}`,
+                                                        action: <Link to="/expenses" className="flex items-center h-11 md:h-auto -my-3 md:my-0 text-sm text-brand font-[600] whitespace-nowrap hover:underline">Ver todas</Link>
+                                                    }}
+                                                    data={tableData}
+                                                />
+                                                : null
+                                            }
+                                        </CardSkeleton>
+                                    </div>
 
-                                <div className="col-span-2 order-5 md:order-none">
-                                    <CardSkeleton>
-                                        <CustomPieChart
-                                            data={expensesByCategoryPieData}
-                                            caption={{ title: "Despesas por categoria", description: `Mês de ${monthName}`, maxItems: 4 }}
-                                        />
-                                    </CardSkeleton>
-                                </div>
-
-                                <div className="col-span-2 md:col-span-4 order-4 md:order-none">
-                                    <CardSkeleton padding={{ left: 0, right: 0 }}>
-                                        {tableData ?
-                                            <BasicTable
-                                                caption={{
-                                                    title: "Últimas despesas",
-                                                    description: `Lançadas por último em ${monthName}`,
-                                                    action: <Link to="/expenses" className="flex items-center h-11 md:h-auto -my-3 md:my-0 text-sm text-brand font-[600] whitespace-nowrap hover:underline">Ver todas</Link>
-                                                }}
-                                                data={tableData}
+                                    {/* Desktop chart. Its values are in a table for screen readers (visible on phones, below). */}
+                                    <div className="hidden md:block">
+                                        <CardSkeleton>
+                                            <ExpensesVsIncomesBarChart
+                                                data={incomesVsExpensesBarChartData}
+                                                legend={{ title: "Entradas vs Despesas", description: barChartDescription, showChartLegend: true }}
+                                                height={BAR_CHART_HEIGHT}
+                                                barGap={8}
+                                                hidden
                                             />
-                                            : null
-                                        }
-                                    </CardSkeleton>
+                                            {/* sr-only on a wrapper: a <table> ignores the 1px width of sr-only and made the whole page scroll sideways. */}
+                                            <div className="sr-only">
+                                                <MonthTotalsTable data={incomesVsExpensesBarChartData} />
+                                            </div>
+                                        </CardSkeleton>
+                                    </div>
                                 </div>
 
-                                <div className="col-span-2 order-6 md:order-none">
-                                    <CardSkeleton>
-                                        <PaymentMethodBar
-                                            data={expensesByPaymentMethod}
-                                            title="Despesas por forma de pagamento"
-                                            description={`Mês de ${monthName}`}
-                                        />
-                                    </CardSkeleton>
+                                <div className={RIGHT_COLUMN}>
+                                    <div className="col-span-2 order-5 md:order-none">
+                                        <CategoriesCard expensesSummarized={data.expensesSummarized} monthName={monthName} />
+                                    </div>
+
+                                    <div className="col-span-2 order-6 md:order-none">
+                                        <PaymentMethodsCard expenses={data.expenses} monthName={monthName} />
+                                    </div>
                                 </div>
 
                                 {/* Phones: the months as a short table instead of the chart */}
