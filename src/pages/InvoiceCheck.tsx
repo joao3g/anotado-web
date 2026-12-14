@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLoaderData, useParams } from "react-router";
 import { isAxiosError } from "axios";
-import { ArrowLeft, ArrowRight, Check, FileText, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
 import { Button } from "../components/Button";
-import { Input } from "../components/Input";
 import { CardIcon } from "../components/Icon";
 import { useToast } from "../hooks/useToast";
 import { checkInvoice } from "../api/services/card.service";
@@ -27,11 +26,36 @@ const lineMoney = (amount: string) => formatMoney(String(amountToCents(amount)))
 const shortDate = (date: string | null) => date ? date.split("-").reverse().slice(0, 2).join("/") : "sem data";
 // "YYYY-MM" -> "dezembro de 2026". Noon, so no time zone can move it to another month.
 const monthName = (month: string) => new Date(`${month}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
-const previousMonth = (month: string) => {
+// "YYYY-MM" moved by `delta` months. Only year and month numbers, no time zones.
+const shiftMonth = (month: string, delta: number) => {
     const [year, monthNumber] = month.split("-").map(Number);
-    const date = new Date(year!, monthNumber! - 2, 1);
+    const date = new Date(year!, monthNumber! - 1 + delta, 1);
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 };
+const previousMonth = (month: string) => shiftMonth(month, -1);
+
+// Month picker with arrows: <input type="month"> is plain text in Firefox and Safari desktop.
+// Same box look as Input (see FIELD in Input.tsx).
+function InvoiceMonthField(props: { value: string, onChange: (month: string) => void, disabled?: boolean }) {
+    const labelId = useId();
+    const name = monthName(props.value);
+    const arrowClass = "flex items-center justify-center size-11 md:size-9 shrink-0 rounded-full text-neutral-600 hover:bg-neutral-100 hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed";
+
+    return (
+        <div role="group" aria-labelledby={labelId} className="flex flex-col gap-y-1 flex-1 w-full">
+            <span id={labelId} className="text-sm font-[500]">Mês de vencimento da fatura</span>
+            <div className={`flex items-center justify-between w-full h-11 md:h-10 px-1 bg-white border-1 border-slate-200 rounded-full text-base md:text-sm text-ink ${props.disabled ? "opacity-50 cursor-not-allowed" : ""}`}>
+                <button type="button" aria-label="Mês anterior" className={arrowClass} disabled={props.disabled} onClick={() => props.onChange(shiftMonth(props.value, -1))}>
+                    <ChevronLeft size={18} />
+                </button>
+                <span aria-live="polite" className="text-center whitespace-nowrap">{name[0]!.toUpperCase() + name.slice(1)}</span>
+                <button type="button" aria-label="Próximo mês" className={arrowClass} disabled={props.disabled} onClick={() => props.onChange(shiftMonth(props.value, 1))}>
+                    <ChevronRight size={18} />
+                </button>
+            </div>
+        </div>
+    );
+}
 
 // Month of the last invoice that already closed ("YYYY-MM"): the one people usually want to check.
 // Closes on closingDay; due in the closing month when dueDay > closingDay, else in the month after.
@@ -190,7 +214,7 @@ function InvoiceCheck({ card }: { card: Card }) {
                                 Envie a fatura do banco e veja o que já foi lançado no app e o que está faltando.
                             </span>
 
-                            <Input label="Mês de vencimento da fatura" type="month" value={month} onChange={(e) => setMonth(e.target.value)} disabled={checking} />
+                            <InvoiceMonthField value={month} onChange={setMonth} disabled={checking} />
 
                             <div className="flex flex-col gap-1">
                                 <label htmlFor="invoice-file" className="text-sm font-[500]">Arquivo da fatura (PDF ou CSV)</label>
