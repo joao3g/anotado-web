@@ -38,6 +38,11 @@ export const router = createBrowserRouter([
         hydrateFallbackElement: <div className="min-h-screen bg-hero" />,
     },
     {
+        // Public privacy policy: no loader, so it opens for everyone, logged in or not.
+        path: "/privacidade",
+        lazy: async () => ({ Component: (await import("./pages/Privacy")).default }),
+    },
+    {
         path: "/login",
         element: <LoginPage />,
         loader: () => {

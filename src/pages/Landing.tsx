@@ -224,6 +224,7 @@ export default function LandingPage() {
                             <SectionLink id="duvidas" className={`inline-flex items-center min-h-11 px-3 rounded-full hover:text-ink hover:bg-neutral-100 ${FOCUS}`}>Dúvidas</SectionLink>
                             <Link to="/login" className={`inline-flex items-center min-h-11 px-3 rounded-full hover:text-ink hover:bg-neutral-100 ${FOCUS}`}>Entrar</Link>
                             <Link to="/register" className={`inline-flex items-center min-h-11 px-3 rounded-full hover:text-ink hover:bg-neutral-100 ${FOCUS}`}>Criar conta</Link>
+                            <Link to="/privacidade" className={`inline-flex items-center min-h-11 px-3 rounded-full hover:text-ink hover:bg-neutral-100 ${FOCUS}`}>Privacidade</Link>
                         </nav>
                         <span>anotado.digital · Feito para famílias brasileiras</span>
                     </div>
