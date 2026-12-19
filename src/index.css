@@ -128,9 +128,6 @@
   background-color: var(--color-white) !important;
   border-color: var(--color-slate-200) !important;
 }
-:root.dark .recharts-pie-sector path {
-  stroke: var(--color-white);
-}
 
 @media (prefers-reduced-motion: reduce) {
   .animate-toast-in, .animate-sheet-in { animation: none; }
