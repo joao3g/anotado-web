@@ -7,7 +7,6 @@ import RecurrencesPage from "./pages/Recurrences";
 import CardsPage from "./pages/Cards";
 import InvoiceCheckPage from "./pages/InvoiceCheck";
 import Dashboard from "./pages/Dashboard";
-import ComponentsPage from "./pages/Components";
 import RegisterPage from "./pages/Register";
 import ForgotPasswordPage from "./pages/ForgotPassword";
 import ResetPasswordPage from "./pages/ResetPassword";
@@ -90,10 +89,6 @@ export const router = createBrowserRouter([
             {
                 path: "/error",
                 element: <RouteErrorPage />
-            },
-            {
-                path: "/components",
-                element: <ComponentsPage />,
             },
             {
                 loader: authMiddleware,
