@@ -189,7 +189,7 @@ export default function PrivacyPage() {
             <footer className="pb-12 text-sm text-neutral-600">
                 <div className="max-w-3xl mx-auto px-5 md:px-10">
                     <div className="flex flex-wrap justify-between items-center gap-x-8 gap-y-2 border-t-1 border-slate-200 pt-7">
-                        <span>anotado.digital · Feito para famílias brasileiras</span>
+                        <span>anotado.digital</span>
                         <a href={`mailto:${EMAIL}`} className={`text-brand underline break-words rounded-sm ${FOCUS}`}>{EMAIL}</a>
                     </div>
                 </div>

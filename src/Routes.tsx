@@ -18,6 +18,8 @@ import ProfileTab from "./pages/settings/ProfileTab";
 import FamilyTab from "./pages/settings/FamilyTab";
 import SecurityTab from "./pages/settings/SecurityTab";
 import AppLayout from "./layouts/AppLayout";
+import RootLayout from "./layouts/RootLayout";
+import RouteErrorPage from "./pages/RouteError";
 import { authMiddleware } from "./loaders/auth";
 import { categoriesLoader } from "./loaders/categories";
 import { cardsLoader } from "./loaders/cards";
@@ -28,113 +30,121 @@ export { queryClient };
 
 export const router = createBrowserRouter([
     {
-        // Public landing page. Lazy: its code is a separate chunk, so people who use the app never download it.
-        path: "/",
-        loader: () => {
-            if (localStorage.getItem("token")) throw redirect("/dashboard")
-        },
-        lazy: async () => ({ Component: (await import("./pages/Landing")).default }),
-        // While the landing chunk downloads on a first visit: the hero's teal, instead of a blank white page.
-        hydrateFallbackElement: <div className="min-h-screen bg-hero" />,
-    },
-    {
-        // Public privacy policy: no loader, so it opens for everyone, logged in or not.
-        path: "/privacidade",
-        lazy: async () => ({ Component: (await import("./pages/Privacy")).default }),
-    },
-    {
-        path: "/login",
-        element: <LoginPage />,
-        loader: () => {
-            if (localStorage.getItem("token")) throw redirect("/dashboard")
-        },
-    },
-    {
-        path: "/register",
-        element: <RegisterPage />,
-        loader: () => {
-            if (localStorage.getItem("token")) throw redirect("/dashboard")
-        },
-    },
-    {
-        path: "/forgot-password",
-        element: <ForgotPasswordPage />,
-        loader: () => {
-            if (localStorage.getItem("token")) throw redirect("/dashboard")
-        },
-    },
-    {
-        // Opened from the reset email. No redirect when logged in: the link may be opened on a logged-in phone.
-        path: "/reset-password",
-        element: <ResetPasswordPage />,
-    },
-    {
-        // Opened from the sign-up email. No redirect when logged in, same reason as above.
-        path: "/verify-email",
-        element: <VerifyEmailPage />,
-    },
-    {
-        // Logged in, but without a family yet
-        path: "/onboarding",
-        element: <OnboardingPage />,
-        loader: authMiddleware,
-    },
-    {
-        path: "/error",
-        element: <h1>Error page</h1>
-    },
-    {
-        path: "/components",
-        element: <ComponentsPage />,
-    },
-    {
-        loader: authMiddleware,
-        element: <AppLayout />,
+        // Root of every route: opens each page at the top, and shows a friendly page for unknown
+        // addresses (404) and for errors that no route below handles.
+        element: <RootLayout />,
+        errorElement: <RouteErrorPage />,
         children: [
             {
+                // Public landing page. Lazy: its code is a separate chunk, so people who use the app never download it.
+                path: "/",
+                loader: () => {
+                    if (localStorage.getItem("token")) throw redirect("/dashboard")
+                },
+                lazy: async () => ({ Component: (await import("./pages/Landing")).default }),
+                // While the landing chunk downloads on a first visit: the hero's teal, instead of a blank white page.
+                hydrateFallbackElement: <div className="min-h-screen bg-hero" />,
+            },
+            {
+                // Public privacy policy: no loader, so it opens for everyone, logged in or not.
+                path: "/privacidade",
+                lazy: async () => ({ Component: (await import("./pages/Privacy")).default }),
+            },
+            {
+                path: "/login",
+                element: <LoginPage />,
+                loader: () => {
+                    if (localStorage.getItem("token")) throw redirect("/dashboard")
+                },
+            },
+            {
+                path: "/register",
+                element: <RegisterPage />,
+                loader: () => {
+                    if (localStorage.getItem("token")) throw redirect("/dashboard")
+                },
+            },
+            {
+                path: "/forgot-password",
+                element: <ForgotPasswordPage />,
+                loader: () => {
+                    if (localStorage.getItem("token")) throw redirect("/dashboard")
+                },
+            },
+            {
+                // Opened from the reset email. No redirect when logged in: the link may be opened on a logged-in phone.
+                path: "/reset-password",
+                element: <ResetPasswordPage />,
+            },
+            {
+                // Opened from the sign-up email. No redirect when logged in, same reason as above.
+                path: "/verify-email",
+                element: <VerifyEmailPage />,
+            },
+            {
+                // Logged in, but without a family yet
+                path: "/onboarding",
+                element: <OnboardingPage />,
                 loader: authMiddleware,
-                element: <Dashboard />,
-                path: "/dashboard"
+            },
+            {
+                path: "/error",
+                element: <RouteErrorPage />
+            },
+            {
+                path: "/components",
+                element: <ComponentsPage />,
             },
             {
                 loader: authMiddleware,
-                path: "/incomes",
-                element: <IncomesPage />,
-            },
-            {
-                loader: authMiddleware,
-                path: "/expenses",
-                element: <ExpensesPage />,
-            },
-            {
-                loader: authMiddleware,
-                path: "/recurrences",
-                element: <RecurrencesPage />,
-            },
-            {
-                loader: cardsLoader(queryClient),
-                path: "/cards",
-                element: <CardsPage />,
-            },
-            {
-                loader: cardsLoader(queryClient),
-                path: "/cards/:id/invoice-check",
-                element: <InvoiceCheckPage />,
-            },
-            {
-                loader: categoriesLoader(queryClient),
-                path: "/categories",
-                element: <CategoriesPage />,
-            },
-            {
-                loader: authMiddleware,
-                path: "/settings",
-                element: <SettingsPage />,
+                element: <AppLayout />,
                 children: [
-                    { index: true, loader: () => redirect("/settings/profile") },
-                    { path: "profile", element: <ProfileTab /> },
-                    { path: "family", element: <FamilyTab /> },
-                    { path: "security", element: <SecurityTab /> },
+                    {
+                        loader: authMiddleware,
+                        element: <Dashboard />,
+                        path: "/dashboard"
+                    },
+                    {
+                        loader: authMiddleware,
+                        path: "/incomes",
+                        element: <IncomesPage />,
+                    },
+                    {
+                        loader: authMiddleware,
+                        path: "/expenses",
+                        element: <ExpensesPage />,
+                    },
+                    {
+                        loader: authMiddleware,
+                        path: "/recurrences",
+                        element: <RecurrencesPage />,
+                    },
+                    {
+                        loader: cardsLoader(queryClient),
+                        path: "/cards",
+                        element: <CardsPage />,
+                    },
+                    {
+                        loader: cardsLoader(queryClient),
+                        path: "/cards/:id/invoice-check",
+                        element: <InvoiceCheckPage />,
+                    },
+                    {
+                        loader: categoriesLoader(queryClient),
+                        path: "/categories",
+                        element: <CategoriesPage />,
+                    },
+                    {
+                        loader: authMiddleware,
+                        path: "/settings",
+                        element: <SettingsPage />,
+                        children: [
+                            { index: true, loader: () => redirect("/settings/profile") },
+                            { path: "profile", element: <ProfileTab /> },
+                            { path: "family", element: <FamilyTab /> },
+                            { path: "security", element: <SecurityTab /> },
+                        ],
+                    },
                 ],
             },
         ],
