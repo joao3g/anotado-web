@@ -26,10 +26,15 @@ const UL = "list-disc pl-5 space-y-1.5";
 
 export default function PrivacyPage() {
     useEffect(() => {
+        // Restore the previous title on leave: pages without their own title (e.g. Landing) keep the index.html one.
+        const previousTitle = document.title;
         document.title = "Política de Privacidade · Anotado";
         // Opened with a hash (e.g. /privacidade#exclusao): the sections exist only after this render, so scroll here.
         const id = decodeURIComponent(window.location.hash.slice(1));
         if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
+        return () => {
+            document.title = previousTitle;
+        };
     }, []);
 
     return (

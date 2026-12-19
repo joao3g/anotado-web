@@ -25,7 +25,11 @@ export default function RouteErrorPage() {
     const title = notFound ? "Página não encontrada" : outdated ? "O Anotado foi atualizado" : "Algo deu errado";
 
     useEffect(() => {
+        const previousTitle = document.title;
         document.title = `${title} · Anotado`;
+        return () => {
+            document.title = previousTitle;
+        };
     }, [title]);
 
     useEffect(() => {
