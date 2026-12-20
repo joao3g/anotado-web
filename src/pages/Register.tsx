@@ -9,6 +9,7 @@ import { MailCheck } from 'lucide-react';
 import * as authService from '../api/services/auth.service';
 import { getApiErrorMessage } from '../api/services/client';
 import { useAuth } from '../hooks/useAuth';
+import { clearUtm, getUtm } from '../utm';
 
 type Field = "name" | "email" | "login" | "password" | "passwordRepeat";
 
@@ -61,7 +62,8 @@ export default function RegisterPage() {
         setFormError("");
         setSubmitting(true);
         try {
-            const { emailVerificationRequired } = await authService.register({ name: name.trim(), email: email.trim(), login: login.trim(), password });
+            const { emailVerificationRequired } = await authService.register({ name: name.trim(), email: email.trim(), login: login.trim(), password, utm: getUtm() });
+            clearUtm();
 
             // Login is refused until the emailed link is opened: show "Confira seu e-mail" instead.
             if (emailVerificationRequired) return setSentTo(email.trim());

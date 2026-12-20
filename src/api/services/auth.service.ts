@@ -1,6 +1,7 @@
 import { isAxiosError } from "axios";
 import type { LoginResponse, ProfileUpdate, User } from "../types/auth";
 import { api } from "./client";
+import type { Utm } from "../../utm";
 
 export const login = async (login: string, password: string) => {
     const { data } = await api.post<LoginResponse>("/auth/login", {
@@ -12,8 +13,8 @@ export const login = async (login: string, password: string) => {
 };
 
 // emailVerificationRequired: the account can log in only after the emailed link is opened.
-// Missing (older API) = false.
-export const register = async (requestData: { login: string, password: string, name: string, email: string }) => {
+// Missing (older API) = false. utm: where the visitor came from (see utm.ts), optional.
+export const register = async (requestData: { login: string, password: string, name: string, email: string, utm?: Utm }) => {
     const { data } = await api.post<{ emailVerificationRequired?: boolean } | "">("/auth/register", requestData);
 
     return { emailVerificationRequired: Boolean(data && data.emailVerificationRequired) };

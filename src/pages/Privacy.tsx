@@ -56,7 +56,7 @@ export default function PrivacyPage() {
             <main id="conteudo">
                 <article className="max-w-3xl mx-auto px-5 md:px-10 pt-6 pb-20">
                     <h1 className="text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.12] tracking-[-0.02em] font-[700] text-balance">Política de Privacidade</h1>
-                    <p className="mt-2 text-sm text-neutral-600">Última atualização: 19 de dezembro de 2026</p>
+                    <p className="mt-2 text-sm text-neutral-600">Última atualização: 20 de dezembro de 2026</p>
                     <p className="mt-4 text-[17px]">
                         Esta política explica quais dados o Anotado guarda, para que usa, com quem compartilha e como você pode pedir a exclusão. Escrevemos de forma simples, sem juridiquês.
                     </p>
@@ -113,6 +113,7 @@ export default function PrivacyPage() {
                         <Sub>No seu navegador</Sub>
                         <ul className={UL}>
                             <li>O Anotado guarda no seu navegador o seu acesso (para você não precisar entrar toda vez) e a sua preferência de tema claro ou escuro.</li>
+                            <li>Se você chegou por um link nosso (por exemplo, do Instagram), guardamos no navegador de onde veio o link e salvamos isso na sua conta ao se cadastrar, para sabermos quais divulgações funcionam.</li>
                             <li>Não usamos cookies de publicidade nem ferramentas de rastreamento ou análise de visitas.</li>
                         </ul>
 
