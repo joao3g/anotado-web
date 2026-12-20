@@ -11,6 +11,10 @@ import { createRecurrence, updateRecurrence } from "../../api/services/recurrenc
 import { PaymentMethod } from "../../api/types/expense";
 import type { Recurrence, RecurrenceUpdate } from "../../api/types/recurrence";
 import { useToast } from "../../hooks/useToast";
+import { FormAlert } from "../FormAlert";
+import { PlanLink } from "../PlanLimitNote";
+import { getPlanLimit } from "../../api/services/client";
+import { queryClient } from "../../queryClient";
 import { amountToCents, centsToAmountString, formatMoney, inputToCents, PAYMENT_METHOD_MAP } from "../../utils";
 
 type AddOrEditRecurrenceModalProps = {
@@ -51,6 +55,8 @@ export function AddOrEditRecurrenceModal(props: AddOrEditRecurrenceModalProps) {
     const [cards, setCards] = useState<Card[]>([]); // For the "Fecha dia X · vence dia Y" hint
     const [description, setDescription] = useState(props.data?.description || "");
     const [saving, setSaving] = useState(false);
+    // 402: the plan allows no more active recurrences. The form stays open with what was typed.
+    const [planLimitMessage, setPlanLimitMessage] = useState("");
     // Shown next to each field (red text, aria-invalid). A field's error clears when it changes.
     const [errors, setErrors] = useState<FieldErrors>({});
     const clearError = (field: keyof FieldErrors) => setErrors(current => ({ ...current, [field]: undefined }));
@@ -100,6 +106,7 @@ export function AddOrEditRecurrenceModal(props: AddOrEditRecurrenceModalProps) {
         }
 
         setSaving(true);
+        setPlanLimitMessage("");
 
         try {
             if (props.data) {
@@ -128,8 +135,15 @@ export function AddOrEditRecurrenceModal(props: AddOrEditRecurrenceModalProps) {
             }
 
             props.onSuccess();
-        } catch {
-            addToast(isEdit ? "Erro ao editar recorrência!" : "Erro ao criar recorrência!", "error");
+        } catch (error) {
+            const planLimit = getPlanLimit(error);
+            if (planLimit) {
+                setPlanLimitMessage(planLimit.message);
+                // Someone else may have added one meanwhile: show the real count.
+                queryClient.invalidateQueries({ queryKey: ['plan'] });
+                queryClient.invalidateQueries({ queryKey: ['recurrences'] });
+            }
+            else addToast(isEdit ? "Erro ao editar recorrência!" : "Erro ao criar recorrência!", "error");
         } finally {
             setSaving(false);
         }
@@ -318,6 +332,9 @@ export function AddOrEditRecurrenceModal(props: AddOrEditRecurrenceModalProps) {
                 onChange={(e) => { setDescription(e.target.value); }}
                 placeholder="Adicione uma anotação..."
             />
+
+            {/* Next to the buttons, so it is seen right after tapping "Salvar". */}
+            {planLimitMessage ? <FormAlert variant="warning" title="Limite do plano Grátis">{planLimitMessage} <PlanLink onClick={props.onClose} /></FormAlert> : null}
 
             <div className="flex flex-row justify-end gap-x-3 mt-2">
                 <div>

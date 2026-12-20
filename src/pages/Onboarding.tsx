@@ -7,7 +7,7 @@ import { Input } from '../components/Input';
 import { Icon } from '../components/Icon';
 import { CardSkeleton } from '../components/CardSkeleton';
 import * as groupService from '../api/services/group.service';
-import { getApiErrorMessage } from '../api/services/client';
+import { getApiErrorMessage, getPlanLimit } from '../api/services/client';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { FormAlert } from '../components/FormAlert';
@@ -32,6 +32,8 @@ export default function OnboardingPage() {
     const [nameError, setNameError] = useState("");
     // Other failures (connection, server), shown inside the card that failed.
     const [formError, setFormError] = useState<{ form: "join" | "create", message: string } | null>(null);
+    // 402: the family is at its plan's member limit (the API's pt-BR message). The typed code stays, so it can be tried again later.
+    const [familyFullMessage, setFamilyFullMessage] = useState("");
 
     // Already in a family: nothing to do here.
     if (authContext.user?.group) return <Navigate to="/dashboard" replace />;
@@ -50,13 +52,16 @@ export default function OnboardingPage() {
         if (chars.length < 8) return showFieldError(setCodeError, "O código tem 8 letras e números.");
 
         setFormError(null);
+        setFamilyFullMessage("");
         setSubmitting("join");
         try {
             await groupService.joinFamily(code);
             await finish("Você entrou na família!");
         } catch (error) {
+            const planLimit = getPlanLimit(error);
             // 404 = no family with this code (or a malformed one).
             if (isAxiosError(error) && error.response?.status === 404) showFieldError(setCodeError, "Código não encontrado. Confira com quem te convidou.");
+            else if (planLimit) setFamilyFullMessage(planLimit.message);
             else setFormError({ form: "join", message: getApiErrorMessage(error, "Não foi possível entrar na família. Verifique sua conexão e tente de novo.") });
         } finally {
             setSubmitting(null);
@@ -125,6 +130,11 @@ export default function OnboardingPage() {
                                 <span className="text-xs text-neutral-600">Peça o código a alguém da família. Ele fica em Configurações → Família.</span>
                             </div>
                             {formError?.form === "join" ? <FormAlert variant="error">{formError.message}</FormAlert> : null}
+                            {familyFullMessage ?
+                                <FormAlert variant="warning" title="Esta família está cheia">
+                                    {`${familyFullMessage} Peça para alguém da família assinar o Premium, ou crie sua própria família.`}
+                                </FormAlert>
+                                : null}
                             <Input
                                 type="text"
                                 label="Código da família"

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useQueries } from '@tanstack/react-query';
+import { useId, useState } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useLoaderData, useNavigate } from "react-router";
 import { isAxiosError } from 'axios';
 import { DropdownMenu } from '../components/DropdownMenu';
@@ -20,6 +20,9 @@ import { CardIcon } from '../components/Icon';
 import { queryClient } from '../Routes';
 import { expensesByMonthQuery } from '../queries/expenses';
 import { invalidateAfterRecurrenceChange } from '../queries/recurrences';
+import { planQuery } from '../queries/group';
+import { PlanLimitNote } from '../components/PlanLimitNote';
+import { limitState } from '../plan';
 
 // "YYYY-MM-DD" from numbers. Date.UTC handles month -1 (December of the year before). No local time zone involved.
 const isoDay = (year: number, monthIndex: number, day: number) => new Date(Date.UTC(year, monthIndex, day)).toISOString().slice(0, 10);
@@ -78,6 +81,13 @@ export default function Main() {
     const expenses = queries[0].data;
     const cards = queries[1].data;
 
+    // Plan limit: adding is blocked at or above it; existing cards keep working. Unknown plan = nothing blocked
+    // (the API still refuses with 402). The count comes from the list, so a delete frees the button at once.
+    const cardLimit = useQuery(planQuery()).data?.limits.cards ?? null;
+    const cardLimitState = cards ? limitState(cards.length, cardLimit) : "unlimited";
+    const atCardLimit = cardLimitState === "at" || cardLimitState === "above";
+    const limitNoteId = useId();
+
     const isLoadingExpenses = queries[0].isPending;
     // Failed: the totals are unknown. Showing R$ 0,00 would be a wrong number.
     const expensesFailed = queries[0].isError;
@@ -111,6 +121,7 @@ export default function Main() {
 
             queryClient.setQueryData(cardsQuery().queryKey, (oldValue: Card[]) =>
                 oldValue.filter(card => card.id !== selectedCard?.id));
+            queryClient.invalidateQueries({ queryKey: planQuery().queryKey }); // Cards count toward the plan limit
 
             closeDeleteModal();
         } catch (error) {
@@ -126,6 +137,7 @@ export default function Main() {
         setSelectedCard(undefined);
         setAddOrEditModalOpen(false);
         queryClient.refetchQueries({ queryKey: cardsQuery().queryKey });
+        queryClient.invalidateQueries({ queryKey: planQuery().queryKey }); // Cards count toward the plan limit
 
         // Invoice dates moved: refresh Despesas, Dashboard and Recorrências in every month.
         if (recalculatedExpenses > 0) await invalidateAfterRecurrenceChange();
@@ -175,11 +187,18 @@ export default function Main() {
 
                     {/* Outline: the sidebar "Adicionar despesa" is the one filled button. Not shown when empty (the empty state has it). */}
                     {cards?.length ?
-                        <div className="w-full md:w-max">
-                            <Button variant="outline" onClick={openNew}>
-                                <Plus size={16} strokeWidth={3} />
-                                Novo cartão
-                            </Button>
+                        <div className="flex flex-col gap-1.5 w-full md:w-max md:max-w-xs md:items-end md:text-right">
+                            <div className="w-full md:w-max">
+                                <Button variant="outline" onClick={openNew} disabled={atCardLimit} describedBy={atCardLimit ? limitNoteId : undefined}>
+                                    <Plus size={16} strokeWidth={3} />
+                                    Novo cartão
+                                </Button>
+                            </div>
+                            {cardLimitState === "at" ?
+                                <PlanLimitNote id={limitNoteId}>{`A família já usou os ${cardLimit} cartões do plano Grátis.`}</PlanLimitNote>
+                                : cardLimitState === "above" ?
+                                    <PlanLimitNote id={limitNoteId}>{`A família tem ${cards.length} cartões e o plano Grátis permite ${cardLimit}. Os cartões continuam funcionando.`}</PlanLimitNote>
+                                    : null}
                         </div>
                         : null}
                 </div>

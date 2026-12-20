@@ -17,6 +17,7 @@ import { Icon } from "./Icon";
 import { invalidateAfterExpenseChange } from "../queries/expenses";
 import { BackToCurrentMonth, MonthSelector } from "./MonthSelector";
 import { AccountMenu } from "./AccountMenu";
+import { planName, type GroupPlan } from "../api/types/plan";
 
 const NAV_ITEMS = [
     { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -145,7 +146,10 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
                         <div className="flex flex-col min-w-0">
                             <span className="text-ink text-[16px] font-[600]">Anotado</span>
                             {user?.group?.title ?
-                                <span className="text-xs text-neutral-600 truncate" title={user.group.title}>{user.group.title}</span>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="text-xs text-neutral-600 truncate" title={user.group.title}>{user.group.title}</span>
+                                    <PlanPill plan={user.group.plan} onClick={props.onClose} />
+                                </div>
                                 : null}
                         </div>
                     </div>
@@ -189,4 +193,23 @@ export function Sidebar({ navRef, backdropRef, ...props }: SidebarProps) {
             </nav>
         </>
     )
+}
+
+// The family's plan next to its name: quiet, and a link to the plan details. Nothing while the plan is unknown
+// (never a guessed "Grátis": a founder must not see it flash). The pseudo element makes the touch area 44px tall.
+function PlanPill(props: { plan?: GroupPlan, onClick: () => void }) {
+    if (!props.plan) return null;
+    const name = planName(props.plan);
+    const premium = props.plan.tier === "PREMIUM";
+
+    return (
+        <Link
+            to="/settings/family#plano"
+            aria-label={`Plano ${name}. Ver detalhes do plano`}
+            onClick={props.onClick}
+            className={`relative shrink-0 rounded-full px-2 py-0.5 text-[11px] font-[600] after:absolute after:-inset-x-1 after:-inset-y-3.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-brand ${premium ? "bg-brand/10 text-brand" : "bg-neutral-100 text-neutral-700"}`}
+        >
+            {name}
+        </Link>
+    );
 }

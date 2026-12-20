@@ -13,6 +13,12 @@ import { amountToCents, formatMoney } from "../utils";
 import { AddOrEditExpenseModal } from "../components/modals/AddOrEditExpenseModal";
 import { cardsQuery } from "../queries/cards";
 import { queryClient } from "../Routes";
+import { FormAlert } from "../components/FormAlert";
+import { PlanLimitNote } from "../components/PlanLimitNote";
+import { getPlanLimit } from "../api/services/client";
+import { planQuery } from "../queries/group";
+import { nextMonthName } from "../plan";
+import type { PlanSummary } from "../api/types/plan";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" as const;
 const MAX_BYTES = { "application/pdf": 10 * 1024 * 1024, "text/csv": 1024 * 1024, [XLSX_TYPE]: 2 * 1024 * 1024 } as const;
@@ -130,8 +136,29 @@ export default function Main() {
     );
 }
 
+// What the plan still allows this month. null while the plan is unknown: then nothing is blocked (the API still checks).
+function invoiceAllowance(summary: PlanSummary | undefined) {
+    if (!summary || summary.limits.invoiceChecks === null) return null;
+    const limit = summary.limits.invoiceChecks;
+    const left = Math.max(0, limit - summary.usage.invoiceChecksThisMonth);
+    const free = summary.plan.tier === "FREE";
+
+    const text = free
+        ? `${left} ${left === 1 ? "conferência disponível" : "conferências disponíveis"} este mês no plano Grátis.`
+        : `${left} de ${limit} conferências disponíveis este mês.`;
+    const usedUpText = free && limit === 1
+        ? `Você já usou a conferência deste mês. Ela renova em 1º de ${nextMonthName()}.`
+        : `Vocês já usaram as ${limit} conferências deste mês. Elas renovam em 1º de ${nextMonthName()}.`;
+
+    return { usedUp: left === 0, text, usedUpText, free };
+}
+
 function InvoiceCheck({ card }: { card: Card }) {
     const { addToast } = useToast();
+    const allowance = invoiceAllowance(useQuery(planQuery()).data);
+    const allowanceId = useId();
+    // 402: the monthly allowance is used up (e.g. another member checked meanwhile). Shown in the card, not a toast.
+    const [planLimitMessage, setPlanLimitMessage] = useState("");
 
     const [month, setMonth] = useState(lastClosedInvoiceMonth(card));
     const [file, setFile] = useState<File>();
@@ -163,6 +190,7 @@ function InvoiceCheck({ card }: { card: Card }) {
         if (file.size > MAX_BYTES[mediaType]) return addToast(SIZE_MESSAGE[mediaType], "error");
 
         setChecking(true);
+        setPlanLimitMessage("");
         try {
             const data = await readAsBase64(file);
             const checked = await checkInvoice(card.id, { month: `${month}-01`, mediaType, data });
@@ -174,6 +202,11 @@ function InvoiceCheck({ card }: { card: Card }) {
             setMovedCents(0);
             setTotalsOutdated(false);
         } catch (error) {
+            const planLimit = getPlanLimit(error);
+            if (planLimit) {
+                setPlanLimitMessage(planLimit.message);
+                return;
+            }
             // The API sends pt-BR messages for every expected failure (size, limit, unreadable file, service down).
             const message = isAxiosError(error) && typeof error.response?.data?.message === "string" && error.response.status !== 500
                 ? error.response.data.message
@@ -181,8 +214,19 @@ function InvoiceCheck({ card }: { card: Card }) {
             addToast(message, "error");
         } finally {
             setChecking(false);
+            // Only a successful check is counted, but a 402 means the count changed elsewhere: read it again either way.
+            queryClient.invalidateQueries({ queryKey: planQuery().queryKey });
         }
     }
+
+    const planLimitAlert = planLimitMessage
+        ? <FormAlert variant="warning" title={allowance?.free === false ? "Limite do mês" : "Limite do plano Grátis"}>{planLimitMessage}</FormAlert>
+        : null;
+    // Above the button: how many checks are left, or why the button is disabled.
+    const allowanceNote = allowance === null ? null
+        : allowance.usedUp ? <PlanLimitNote id={allowanceId}>{allowance.usedUpText}</PlanLimitNote>
+        : <span id={allowanceId} className="text-xs text-neutral-600">{allowance.text}</span>;
+    const usedUp = allowance?.usedUp === true;
 
     function handleAdded() {
         if (addingLine !== undefined) setAddedLines(new Set(addedLines).add(addingLine));
@@ -221,6 +265,9 @@ function InvoiceCheck({ card }: { card: Card }) {
                                 Envie a fatura do banco e veja o que já foi lançado no app e o que está faltando.
                             </span>
 
+                            {/* Used up: said before the file is picked, not after the upload. */}
+                            {usedUp ? allowanceNote : null}
+
                             <InvoiceMonthField value={month} onChange={setMonth} disabled={checking} />
 
                             <div className="flex flex-col gap-1">
@@ -246,7 +293,10 @@ function InvoiceCheck({ card }: { card: Card }) {
                                 A fatura é enviada à Anthropic (Claude) só para leitura e não fica salva no Anotado. Confira o resultado: a leitura pode errar.
                             </span>
 
-                            <Button variant="primary" type="submit" disabled={checking}>
+                            {planLimitAlert}
+                            {usedUp ? null : allowanceNote}
+
+                            <Button variant="primary" type="submit" disabled={checking || usedUp} describedBy={allowance ? allowanceId : undefined}>
                                 {checking ? "Lendo a fatura… pode levar até 1 minuto" : "Conferir"}
                             </Button>
                         </form>
@@ -257,7 +307,10 @@ function InvoiceCheck({ card }: { card: Card }) {
                             outdated={totalsOutdated}
                             checking={checking}
                             onCheckAgain={runCheck}
-                            onRestart={() => { setResult(undefined); setFile(undefined); }}
+                            onRestart={() => { setResult(undefined); setFile(undefined); setPlanLimitMessage(""); }}
+                            usedUp={usedUp}
+                            allowanceId={allowance ? allowanceId : undefined}
+                            limitNote={<>{planLimitAlert}{allowanceNote}</>}
                         />
                     }
                 </div>
@@ -275,7 +328,9 @@ function InvoiceCheck({ card }: { card: Card }) {
                         />
                         :
                         <span className="text-sm text-neutral-600">
-                            {checking ? "Lendo a fatura…" : "O resultado da conferência aparece aqui. Ele não fica salvo: se sair desta página, é só conferir de novo."}
+                            {checking ? "Lendo a fatura…"
+                                : allowance ? "O resultado da conferência aparece aqui. Ele não fica salvo: conferir de novo usa outra conferência do mês."
+                                : "O resultado da conferência aparece aqui. Ele não fica salvo: se sair desta página, é só conferir de novo."}
                         </span>
                     }
                 </div>
@@ -313,9 +368,12 @@ type SummaryProps = {
     checking: boolean
     onCheckAgain: () => void
     onRestart: () => void
+    usedUp: boolean // No checks left this month: "Conferir de novo" is disabled
+    allowanceId?: string // The note that explains it (aria-describedby)
+    limitNote: React.ReactNode
 }
 
-function Summary({ result, movedCents, outdated, checking, onCheckAgain, onRestart }: SummaryProps) {
+function Summary({ result, movedCents, outdated, checking, onCheckAgain, onRestart, usedUp, allowanceId, limitNote }: SummaryProps) {
     const invoiceCents = amountToCents(result.totals.invoiceCharges);
     const appCents = amountToCents(result.totals.app) + movedCents;
     const creditsCents = amountToCents(result.totals.invoiceCredits);
@@ -341,7 +399,8 @@ function Summary({ result, movedCents, outdated, checking, onCheckAgain, onResta
             {outdated ?
                 <div className="flex flex-col gap-2 rounded-2xl bg-brand/5 px-4 py-3">
                     <span className="text-xs text-neutral-600">Você adicionou despesas depois da conferência. Confira de novo para atualizar os totais e as listas.</span>
-                    <Button variant="primary" onClick={onCheckAgain} disabled={checking}>{checking ? "Lendo a fatura…" : "Conferir de novo"}</Button>
+                    {limitNote}
+                    <Button variant="primary" onClick={onCheckAgain} disabled={checking || usedUp} describedBy={allowanceId}>{checking ? "Lendo a fatura…" : "Conferir de novo"}</Button>
                 </div>
                 : null}
 

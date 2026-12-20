@@ -6,6 +6,7 @@ import { Avatar } from "./Avatar";
 import { useAuth } from "../hooks/useAuth";
 import { isDarkMode, setDarkMode, subscribeToDarkMode } from "../theme";
 import { ReportProblemModal } from "./modals/ReportProblemModal";
+import { planName } from "../api/types/plan";
 
 type AccountMenuProps = {
     // "sidebar": the profile row at the bottom of the side menu, opens upward.
@@ -100,7 +101,8 @@ export function AccountMenu(props: AccountMenuProps) {
                             {user?.group ?
                                 <span className="flex items-center gap-1 mt-0.5 text-[11px] text-brand truncate">
                                     <Users size={12} className="shrink-0" />
-                                    {user.group.title}
+                                    <span className="truncate">{user.group.title}</span>
+                                    {user.group.plan ? <span className="shrink-0">{`· ${planName(user.group.plan)}`}</span> : null}
                                 </span>
                                 : null}
                         </div>

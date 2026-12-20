@@ -1,4 +1,5 @@
 import type { FamilyRole } from "./group";
+import type { GroupPlan } from "./plan";
 
 export type User = {
     login: string
@@ -12,6 +13,7 @@ export type User = {
         title: string
         totalMembers: number
         role: FamilyRole
+        plan?: GroupPlan // Missing on an older API: then no plan is shown (never a guessed "Grátis")
     } | null
 }
 
