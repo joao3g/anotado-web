@@ -92,7 +92,7 @@ export default function PrivacyPage() {
 
                         <Sub>Conferir fatura</Sub>
                         <ul className={UL}>
-                            <li>Quando você envia a fatura do cartão (PDF ou CSV), o arquivo é enviado para a Anthropic, que faz a leitura com inteligência artificial. O arquivo é usado só nessa comparação e não é salvo no Anotado.</li>
+                            <li>Quando você envia a fatura do cartão (PDF, CSV ou Excel), o arquivo é enviado para a Anthropic, que faz a leitura com inteligência artificial. O arquivo é usado só nessa comparação e não é salvo no Anotado.</li>
                         </ul>
 
                         <Sub>Mensagens de suporte</Sub>

@@ -14,7 +14,13 @@ import { AddOrEditExpenseModal } from "../components/modals/AddOrEditExpenseModa
 import { cardsQuery } from "../queries/cards";
 import { queryClient } from "../Routes";
 
-const MAX_BYTES = { "application/pdf": 10 * 1024 * 1024, "text/csv": 1024 * 1024 } as const;
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" as const;
+const MAX_BYTES = { "application/pdf": 10 * 1024 * 1024, "text/csv": 1024 * 1024, [XLSX_TYPE]: 2 * 1024 * 1024 } as const;
+const SIZE_MESSAGE = {
+    "application/pdf": "O PDF pode ter no máximo 10 MB.",
+    "text/csv": "O CSV pode ter no máximo 1 MB.",
+    [XLSX_TYPE]: "O Excel pode ter no máximo 2 MB.",
+} as const;
 
 const IGNORED_LABEL = { PAYMENT: "Pagamento", REFUND: "Estorno / crédito", OTHER: "Outro", INVALID: "Não deu para ler" } as const;
 
@@ -72,6 +78,7 @@ function mediaTypeOf(file: File) {
     const name = file.name.toLowerCase();
     if (file.type === "application/pdf" || name.endsWith(".pdf")) return "application/pdf" as const;
     if (name.endsWith(".csv") || file.type === "text/csv") return "text/csv" as const;
+    if (name.endsWith(".xlsx") || file.type === XLSX_TYPE) return XLSX_TYPE;
     return null;
 }
 
@@ -92,7 +99,7 @@ function refreshExpenses() {
     queryClient.invalidateQueries({ queryKey: ['carryover'] });
 }
 
-// "Conferir fatura" (/cards/:id/invoice-check): upload the card invoice (PDF or CSV) and see what is missing in the app.
+// "Conferir fatura" (/cards/:id/invoice-check): upload the card invoice (PDF, CSV or Excel) and see what is missing in the app.
 // The file is read on the server by Claude and never saved; the result lives only in this page's memory.
 // Nothing is created or changed unless the user confirms it.
 export default function Main() {
@@ -149,11 +156,11 @@ function InvoiceCheck({ card }: { card: Card }) {
 
     async function runCheck() {
         if (!month) return addToast("Escolha o mês da fatura.", "error");
-        if (!file) return addToast("Escolha o arquivo da fatura (PDF ou CSV).", "error");
+        if (!file) return addToast("Escolha o arquivo da fatura (PDF, CSV ou Excel).", "error");
 
         const mediaType = mediaTypeOf(file);
-        if (!mediaType) return addToast("Envie a fatura em PDF ou CSV.", "error");
-        if (file.size > MAX_BYTES[mediaType]) return addToast(mediaType === "application/pdf" ? "O PDF pode ter no máximo 10 MB." : "O CSV pode ter no máximo 1 MB.", "error");
+        if (!mediaType) return addToast("Envie a fatura em PDF, CSV ou Excel (.xlsx).", "error");
+        if (file.size > MAX_BYTES[mediaType]) return addToast(SIZE_MESSAGE[mediaType], "error");
 
         setChecking(true);
         try {
@@ -217,7 +224,7 @@ function InvoiceCheck({ card }: { card: Card }) {
                             <InvoiceMonthField value={month} onChange={setMonth} disabled={checking} />
 
                             <div className="flex flex-col gap-1">
-                                <label htmlFor="invoice-file" className="text-sm font-[500]">Arquivo da fatura (PDF ou CSV)</label>
+                                <label htmlFor="invoice-file" className="text-sm font-[500]">Arquivo da fatura (PDF, CSV ou Excel)</label>
                                 <label
                                     htmlFor="invoice-file"
                                     className={`flex items-center gap-3 px-4 py-3 rounded-2xl border-1 border-dashed border-slate-200 text-sm cursor-pointer hover:bg-neutral-100 ${checking ? "pointer-events-none opacity-50" : ""}`}
@@ -228,7 +235,7 @@ function InvoiceCheck({ card }: { card: Card }) {
                                 <input
                                     id="invoice-file"
                                     type="file"
-                                    accept=".pdf,.csv,application/pdf,text/csv"
+                                    accept=".pdf,.csv,.xlsx,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                                     className="sr-only"
                                     onChange={(e) => setFile(e.target.files?.[0])}
                                     disabled={checking}

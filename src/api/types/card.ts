@@ -32,7 +32,7 @@ export const cardLabel = (card: Pick<Card, "title" | "lastFourDigits">) =>
 // "Conferir fatura": the invoice file (base64) and the month the invoice is due ("YYYY-MM-01").
 export type InvoiceCheckRequest = {
     month: string
-    mediaType: "application/pdf" | "text/csv"
+    mediaType: "application/pdf" | "text/csv" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     data: string
 }
 
