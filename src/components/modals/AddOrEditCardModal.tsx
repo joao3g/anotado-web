@@ -7,6 +7,10 @@ import { useToast } from "../../hooks/useToast";
 import { createCard, updateCard } from "../../api/services/card.service";
 import { cardLabel, type Card } from "../../api/types/card";
 import { ColorPicker } from "../ColorPicker";
+import { FormAlert } from "../FormAlert";
+import { PlanLink } from "../PlanLimitNote";
+import { getPlanLimit } from "../../api/services/client";
+import { queryClient } from "../../queryClient";
 
 type FieldErrors = Partial<Record<"title" | "lastFourDigits" | "closingDay" | "dueDay" | "color", string>>;
 
@@ -59,6 +63,8 @@ export function AddOrEditCardModal(props: AddOrEditCardModalProps) {
 
     // True while the request runs: the button is disabled, so a double tap can't create the card twice.
     const [saving, setSaving] = useState(false);
+    // 402: the plan allows no more cards. The form stays open with what was typed.
+    const [planLimitMessage, setPlanLimitMessage] = useState("");
 
     async function insertOrUpdateCard(event: React.FormEvent) {
         event.preventDefault(); // A <form>: no page reload
@@ -72,6 +78,7 @@ export function AddOrEditCardModal(props: AddOrEditCardModalProps) {
         }
 
         setSaving(true);
+        setPlanLimitMessage("");
 
         try {
             if (props.data) {
@@ -91,8 +98,15 @@ export function AddOrEditCardModal(props: AddOrEditCardModalProps) {
                 addToast("Cartão salvo.", "success");
                 props.onSuccess(0);
             }
-        } catch {
-            addToast("Não foi possível salvar o cartão. Tente novamente.", "error");
+        } catch (error) {
+            const planLimit = getPlanLimit(error);
+            if (planLimit) {
+                setPlanLimitMessage(planLimit.message);
+                // Someone else may have added a card meanwhile: show the real count.
+                queryClient.invalidateQueries({ queryKey: ['plan'] });
+                queryClient.invalidateQueries({ queryKey: ['cards'] });
+            }
+            else addToast("Não foi possível salvar o cartão. Tente novamente.", "error");
         } finally {
             setSaving(false);
         }
@@ -184,6 +198,9 @@ export function AddOrEditCardModal(props: AddOrEditCardModalProps) {
                     </div>
                 </div>
                 : null}
+
+            {/* Next to the buttons, so it is seen right after tapping "Salvar". */}
+            {planLimitMessage ? <FormAlert variant="warning" title="Limite do plano Grátis">{planLimitMessage} <PlanLink onClick={props.onClose} /></FormAlert> : null}
 
             <div className="flex flex-row justify-end gap-x-3 mt-2">
                 <div>

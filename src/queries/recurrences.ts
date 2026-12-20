@@ -13,6 +13,7 @@ export const invalidateAfterRecurrenceChange = async () => {
         queryClient.invalidateQueries({ queryKey: recurrencesQuery().queryKey }),
         queryClient.invalidateQueries({ queryKey: ['expenses'] }),
         queryClient.invalidateQueries({ queryKey: ['expensesSummarized'] }),
-        queryClient.invalidateQueries({ queryKey: ['carryover'] }) // Installments change what was left over into later months
+        queryClient.invalidateQueries({ queryKey: ['carryover'] }), // Installments change what was left over into later months
+        queryClient.invalidateQueries({ queryKey: ['plan'] }) // Active recurrences count toward the plan limit
     ]);
 }

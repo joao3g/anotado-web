@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Copy, LogOut, RefreshCw, Shield, ShieldCheck, ShieldOff, UserMinus } from 'lucide-react';
+import { Copy, LogOut, RefreshCw, Shield, ShieldCheck, ShieldOff, TriangleAlert, UserMinus } from 'lucide-react';
 import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
@@ -13,11 +13,12 @@ import ConfirmModal from '../../components/modals/DeleteConfirmModal';
 import * as groupService from '../../api/services/group.service';
 import { getApiErrorMessage } from '../../api/services/client';
 import type { Family, FamilyMember } from '../../api/types/group';
-import { familyQuery } from '../../queries/group';
+import { familyQuery, planQuery } from '../../queries/group';
 import { queryClient } from '../../queryClient';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { SaveFooter, SettingsCard } from './SettingsCard';
+import { PlanCard } from './PlanCard';
 
 // "K7MZQ2PA" -> "K7MZ-Q2PA" (easier to read; the dash is ignored when joining)
 const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
@@ -120,6 +121,7 @@ function MembersCard(props: { family: Family, isAdmin: boolean }) {
             // Also after an error: the list may be old (e.g. another admin changed it on another device).
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ['family'] }),
+                queryClient.invalidateQueries({ queryKey: ['plan'] }), // Members count toward the plan limit
                 authContext.refreshUser() // The sidebar shows the number of members
             ]);
         }
@@ -185,7 +187,8 @@ function MembersCard(props: { family: Family, isAdmin: boolean }) {
     );
 }
 
-function InviteCodeCard(props: { inviteCode: string, isAdmin: boolean }) {
+// full: the family is at (or above) the plan's member limit, so the code cannot let anyone in now.
+function InviteCodeCard(props: { inviteCode: string, isAdmin: boolean, full: { members: number, limit: number } | null }) {
     const { addToast } = useToast();
     const [confirmOpen, setConfirmOpen] = useState(false);
     const fieldId = useId();
@@ -226,6 +229,18 @@ function InviteCodeCard(props: { inviteCode: string, isAdmin: boolean }) {
                 title="Código de convite"
                 description="Quem criar uma conta e digitar este código entra na sua família e vê todas as finanças dela. Só compartilhe com quem você confia."
             >
+                {/* The code stays visible: it works again once the family has room (or Premium). */}
+                {props.full ?
+                    <div className="flex gap-2 items-start p-4 bg-orange-50 border-1 border-orange-200 rounded-3xl text-orange-700">
+                        <TriangleAlert size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
+                        <span className="text-sm">
+                            {props.full.members === props.full.limit
+                                ? `A família já tem ${props.full.members} pessoas, o limite do plano Grátis. Quem usar o código agora não vai conseguir entrar.`
+                                : `A família tem ${props.full.members} pessoas e o plano Grátis permite ${props.full.limit}. Quem usar o código agora não vai conseguir entrar.`}
+                        </span>
+                    </div>
+                    : null}
+
                 <div className="flex flex-col gap-1">
                     <label htmlFor={fieldId} className="text-sm font-[500]">Código</label>
                     <div className="flex items-center gap-1 w-full sm:w-64 pl-4 pr-1 h-12 rounded-full bg-slate-50 border-1 border-slate-200">
@@ -322,30 +337,54 @@ function LeaveFamilyCard(props: { family: Family }) {
 
 export default function FamilyTab() {
     const query = useQuery(familyQuery());
+    const plan = useQuery(planQuery()).data; // Same cache as the Plano card: one request
+    const { user } = useAuth();
+
+    // From the family list (always fresh), not from the login data. The API checks the role again anyway.
+    // While the list loads (or failed), the Plano card uses the login data.
+    const isAdmin = query.data
+        ? query.data.members.some(member => member.isMe && member.role === "ADMIN")
+        : user?.group?.role === "ADMIN";
+
+    // First, and outside the family states: the plan loads (or fails) on its own, and #plano always exists to scroll to.
+    const planCard = <div id="plano" className="scroll-mt-20"><PlanCard isAdmin={isAdmin} /></div>;
 
     if (query.isPending) {
         return (
-            <div className="flex flex-col gap-4" aria-busy="true">
-                <LoadingSkeleton className="h-44 w-full rounded-2xl" />
-                <LoadingSkeleton className="h-64 w-full rounded-2xl" />
-                <LoadingSkeleton className="h-48 w-full rounded-2xl" />
+            <div className="flex flex-col gap-4">
+                {planCard}
+                <div className="flex flex-col gap-4" aria-busy="true">
+                    <LoadingSkeleton className="h-44 w-full rounded-2xl" />
+                    <LoadingSkeleton className="h-64 w-full rounded-2xl" />
+                    <LoadingSkeleton className="h-48 w-full rounded-2xl" />
+                </div>
             </div>
         );
     }
 
     if (query.isError) {
-        return <LoadError title="Não foi possível carregar a família" retrying={query.isFetching} onRetry={() => query.refetch()} />;
+        return (
+            <div className="flex flex-col gap-4">
+                {planCard}
+                <LoadError title="Não foi possível carregar a família" retrying={query.isFetching} onRetry={() => query.refetch()} />
+            </div>
+        );
     }
 
-    // From the family list (always fresh), not from the login data. The API checks the role again anyway.
-    const isAdmin = query.data.members.some(member => member.isMe && member.role === "ADMIN");
+    const memberLimit = plan?.limits.members ?? null;
+    const members = query.data.members.length;
 
     return (
         <div className="flex flex-col gap-4">
+            {planCard}
             {/* key: reset the form when the saved name or the role changes */}
             <FamilyNameCard key={`${query.data.title}-${isAdmin}`} title={query.data.title} isAdmin={isAdmin} />
             <MembersCard family={query.data} isAdmin={isAdmin} />
-            <InviteCodeCard inviteCode={query.data.inviteCode} isAdmin={isAdmin} />
+            <InviteCodeCard
+                inviteCode={query.data.inviteCode}
+                isAdmin={isAdmin}
+                full={memberLimit !== null && members >= memberLimit ? { members, limit: memberLimit } : null}
+            />
             <LeaveFamilyCard family={query.data} />
         </div>
     );

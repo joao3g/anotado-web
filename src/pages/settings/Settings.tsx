@@ -15,7 +15,7 @@ export default function SettingsPage() {
         <div className="flex flex-col w-full max-w-3xl">
             <div className="flex flex-col mb-4">
                 <h1 className="text-2xl md:text-3xl font-[600]">Configurações</h1>
-                <p className="text-sm/6 text-neutral-600">Gerencie seu perfil, sua família e sua segurança.</p>
+                <p className="text-sm/6 text-neutral-600">Gerencie seu perfil, sua família, seu plano e sua segurança.</p>
             </div>
 
             <nav aria-label="Configurações" className="grid grid-cols-3 sm:w-max gap-1 p-1 mb-6 rounded-full bg-neutral-100">

@@ -1,4 +1,5 @@
 import axios, { isAxiosError } from "axios";
+import type { PlanLimitHit } from "../types/plan";
 
 export const api = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL,
@@ -38,4 +39,16 @@ export const getApiErrorMessage = (error: unknown, fallback: string) => {
     ) return error.response.data.message;
 
     return fallback;
+};
+
+// 402 PLAN_LIMIT: creating this would go above the family's plan limit. null for any other error.
+export const getPlanLimit = (error: unknown): PlanLimitHit | null => {
+    if (
+        isAxiosError(error)
+        && error.response?.status === 402
+        && error.response.data?.code === "PLAN_LIMIT"
+        && typeof error.response.data.message === "string"
+    ) return error.response.data as PlanLimitHit;
+
+    return null;
 };

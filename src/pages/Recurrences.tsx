@@ -1,10 +1,13 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { EmptyState } from '../components/EmptyState';
 import { useQuery } from '@tanstack/react-query';
 import { Ban, CheckCircle2, Circle, Edit, Plus, Repeat, XCircle } from 'lucide-react';
 import type { Recurrence } from '../api/types/recurrence';
 import { cancelRecurrence } from '../api/services/recurrence.service';
 import { recurrencesQuery, invalidateAfterRecurrenceChange } from '../queries/recurrences';
+import { planQuery } from '../queries/group';
+import { PlanLimitNote } from '../components/PlanLimitNote';
+import { limitState } from '../plan';
 import { AddOrEditRecurrenceModal } from '../components/modals/AddOrEditRecurrenceModal';
 import DeleteModal from '../components/modals/DeleteConfirmModal';
 import { Button } from '../components/Button';
@@ -150,6 +153,14 @@ export default function Main() {
     const ended = query.data?.filter(recurrence => recurrence.status !== "ACTIVE") ?? [];
     const visible = filter === "ACTIVE" ? active : ended;
 
+    // Plan limit on active recurrences, counted by the API (invalidated after every change). Adding is blocked
+    // at or above it; editing and canceling stay. Unknown plan = nothing blocked (the API still refuses with 402).
+    const planSummary = useQuery(planQuery()).data;
+    const recurrenceLimit = planSummary?.limits.recurrences ?? null;
+    const recurrenceLimitState = planSummary ? limitState(planSummary.usage.recurrences, recurrenceLimit) : "unlimited";
+    const atRecurrenceLimit = recurrenceLimitState === "at" || recurrenceLimitState === "above";
+    const limitNoteId = useId();
+
     // Sum of active installment values in integer cents ("150.00" -> 15000): exact, no float.
     // amountToCents also handles amounts sent without 2 decimals ("150" -> 15000).
     const activeMonthlyCents = active.reduce((acc, recurrence) => acc + amountToCents(recurrence.amount), 0);
@@ -243,17 +254,26 @@ export default function Main() {
                     </div>
 
                     {/* Not while the list failed: there, only "Tentar novamente". */}
-                    {query.isError ? null : <div className="w-full md:w-max">
-                        <Button
-                            variant="primary"
-                            onClick={() => {
-                                setSelectedRecurrence(undefined);
-                                setAddModalOpen(true);
-                            }}
-                        >
-                            <Plus size={16} strokeWidth={3} />
-                            Nova recorrência
-                        </Button>
+                    {query.isError ? null : <div className="flex flex-col gap-1.5 w-full md:w-max md:max-w-xs md:items-end md:text-right">
+                        <div className="w-full md:w-max">
+                            <Button
+                                variant="primary"
+                                onClick={() => {
+                                    setSelectedRecurrence(undefined);
+                                    setAddModalOpen(true);
+                                }}
+                                disabled={atRecurrenceLimit}
+                                describedBy={atRecurrenceLimit ? limitNoteId : undefined}
+                            >
+                                <Plus size={16} strokeWidth={3} />
+                                Nova recorrência
+                            </Button>
+                        </div>
+                        {recurrenceLimitState === "at" ?
+                            <PlanLimitNote id={limitNoteId}>{`A família já usou as ${recurrenceLimit} recorrências do plano Grátis.`}</PlanLimitNote>
+                            : recurrenceLimitState === "above" ?
+                                <PlanLimitNote id={limitNoteId}>{`A família tem ${planSummary?.usage.recurrences} recorrências ativas e o plano Grátis permite ${recurrenceLimit}. As recorrências continuam funcionando.`}</PlanLimitNote>
+                                : null}
                     </div>}
                 </div>
 
