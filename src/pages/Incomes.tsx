@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DropdownMenu } from '../components/DropdownMenu';
 import { Button } from '../components/Button';
-import { Edit, Plus, Trash, TrendingUp } from 'lucide-react';
+import { Copy, Edit, Plus, Trash, TrendingUp } from 'lucide-react';
 import { AddOrEditIncomeModal } from '../components/modals/AddOrEditIncomeModal';
+import { DuplicateIncomesModal } from '../components/modals/DuplicateIncomesModal';
 import DeleteModal from '../components/modals/DeleteConfirmModal';
 import { deleteIncome } from '../api/services/income.service';
 import { useToast } from '../hooks/useToast';
-import { amountToCents, formatMoney } from '../utils';
+import { amountToCents, formatMoney, monthValue } from '../utils';
 import { LoadError } from '../components/LoadError';
 import { CardSkeleton } from '../components/CardSkeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -31,7 +32,17 @@ export default function Main() {
     const [addOrEditModalOpen, setAddOrEditModalOpen] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
+    // Incomes waiting for confirmation: one (menu "Duplicar") or the whole previous month (with targetMonth).
+    const [duplicating, setDuplicating] = useState<{ incomes: Income[], targetMonth?: string }>();
+
     const query = useQuery(incomesByMonthQuery(currentDate));
+
+    // Only asked for when the month on screen is empty. Day 13: away from month edges in any time zone.
+    const previousDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 13);
+    const monthIsEmpty = query.isSuccess && !query.data.length;
+    const previousQuery = useQuery({ ...incomesByMonthQuery(previousDate), enabled: monthIsEmpty });
+    const previousIncomes = previousQuery.data ?? [];
+    const previousMonthName = previousDate.toLocaleDateString("pt-BR", { month: "long" });
 
     const incomes = query.data;
     const monthName = currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
@@ -62,8 +73,23 @@ export default function Main() {
         queryClient.invalidateQueries({ queryKey: ['carryover'] });
     }
 
+    function handleDuplicate() {
+        setDuplicating(undefined);
+        queryClient.invalidateQueries({ queryKey: ['incomes'] }); // The target month may not be the one on screen
+        queryClient.invalidateQueries({ queryKey: ['carryover'] });
+    }
+
     return (
         <>
+            {duplicating ?
+                <DuplicateIncomesModal
+                    incomes={duplicating.incomes}
+                    targetMonth={duplicating.targetMonth}
+                    onClose={() => setDuplicating(undefined)}
+                    onSuccess={handleDuplicate}
+                />
+                : null}
+
             {addOrEditModalOpen ?
                 <AddOrEditIncomeModal
                     onClose={() => {
@@ -143,6 +169,7 @@ export default function Main() {
                                             </span>
                                             <DropdownMenu label={`Mais opções para ${income.title}`} items={[
                                                 { label: "Editar", icon: <Edit size={16} />, onSelect: () => { setSelectedIncome(income); setAddOrEditModalOpen(true); } },
+                                                { label: "Duplicar", icon: <Copy size={16} />, onSelect: () => setDuplicating({ incomes: [income] }) },
                                                 "separator",
                                                 { label: "Excluir", icon: <Trash size={16} />, destructive: true, onSelect: () => { setSelectedIncome(income); setDeleteModalOpen(true); } }
                                             ]} />
@@ -160,13 +187,24 @@ export default function Main() {
                             <EmptyState
                                 icon={<TrendingUp size={24} />}
                                 title={`Nenhuma entrada em ${monthName}`}
-                                description="Adicione uma entrada ou troque o mês no topo."
+                                description={previousIncomes.length
+                                    ? `Adicione uma entrada ou copie as de ${previousMonthName}.`
+                                    : "Adicione uma entrada ou troque o mês no topo."}
                                 actions={
-                                    <div className="w-max">
+                                    <div className="flex flex-col sm:flex-row gap-3">
                                         <Button variant="primary" onClick={() => setAddOrEditModalOpen(true)}>
                                             <Plus size={16} strokeWidth={3} />
                                             Adicionar entrada
                                         </Button>
+                                        {previousIncomes.length ?
+                                            <Button variant="outline" onClick={() => setDuplicating({
+                                                incomes: previousIncomes,
+                                                targetMonth: monthValue(currentDate.getFullYear(), currentDate.getMonth())
+                                            })}>
+                                                <Copy size={16} />
+                                                {`Copiar de ${previousMonthName}`}
+                                            </Button>
+                                            : null}
                                     </div>
                                 }
                             />

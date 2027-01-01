@@ -28,6 +28,12 @@ export type IncomeUpdate = {
     date?: string
 }
 
+export type IncomeDuplicate = {
+    ids: string[]
+    date: string // Any day of the target month
+    onlyIfEmpty?: boolean // The API refuses (409) when the target month already has incomes
+}
+
 export type IncomeTotal = {
     _sum: { amount: string },
 }
