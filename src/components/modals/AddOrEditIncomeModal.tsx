@@ -6,26 +6,13 @@ import { useToast } from "../../hooks/useToast";
 import { useDate } from "../../hooks/useDate";
 import type { Income } from "../../api/types/income";
 import { createIncome, updateIncome } from "../../api/services/income.service";
-import { amountToCents, centsToAmountString, formatMoney, inputToCents, monthOfDateString } from "../../utils";
+import { amountToCents, centsToAmountString, formatMoney, inputToCents, monthOfDateString, monthTitle, monthValue } from "../../utils";
 import { TriangleAlert } from "lucide-react";
 
 type AddOrEditIncomeModalProps = {
     onClose: () => void
     onSuccess: () => void
     data?: Income
-}
-
-// "YYYY-MM-01" for a year and a 0-based month, built as a string: no Date, so Brazil (UTC-3) never shifts it.
-function monthValue(year: number, monthIndex: number) {
-    const normalizedYear = year + Math.floor(monthIndex / 12);
-    const normalizedMonth = ((monthIndex % 12) + 12) % 12;
-    return `${normalizedYear}-${String(normalizedMonth + 1).padStart(2, "0")}-01`;
-}
-
-// "novembro de 2026". UTC on both sides, so the label is the same month as the value.
-function monthTitle(value: string) {
-    const [year, month] = value.split("-").map(Number);
-    return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 export function AddOrEditIncomeModal(props: AddOrEditIncomeModalProps) {

@@ -1,8 +1,12 @@
 import { api } from "./client";
-import type { IncomeCreate, Income, IncomeCarryover, IncomeTotal, IncomeUpdate } from "../types/income";
+import type { IncomeCreate, Income, IncomeCarryover, IncomeDuplicate, IncomeTotal, IncomeUpdate } from "../types/income";
 
 export const createIncome = async (incomeData: IncomeCreate) => {
     await api.post<void>(`/income/create`, incomeData);
+};
+
+export const duplicateIncomes = async (data: IncomeDuplicate) => {
+    await api.post<void>(`/income/duplicate`, data);
 };
 
 export const getIncomesByMonth = async (date: Date) => {

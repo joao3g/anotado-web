@@ -127,3 +127,16 @@ export const formatShare = (cents: number, totalCents: number) => {
     if (cents > 0 && tenths === 0) return "< 0,1%";
     return `${(tenths / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 };
+
+// "YYYY-MM-01" for a year and a 0-based month, built as a string: no Date, so Brazil (UTC-3) never shifts it.
+export function monthValue(year: number, monthIndex: number) {
+    const normalizedYear = year + Math.floor(monthIndex / 12);
+    const normalizedMonth = ((monthIndex % 12) + 12) % 12;
+    return `${normalizedYear}-${String(normalizedMonth + 1).padStart(2, "0")}-01`;
+}
+
+// "novembro de 2026". UTC on both sides, so the label is the same month as the value.
+export function monthTitle(value: string) {
+    const [year, month] = value.split("-").map(Number);
+    return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+}
